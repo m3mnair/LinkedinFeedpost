@@ -38,6 +38,19 @@ function setStatus(message) {
   document.getElementById("status").textContent = message;
 }
 
+function showConnection(state) {
+  const line = document.getElementById("connection");
+  const connected = !!(state && state.connected);
+  line.dataset.connected = connected ? "yes" : "no";
+  line.textContent = state && state.detail
+    ? state.detail
+    : "Not connected. Start Deskpost on this computer.";
+}
+
+chrome.runtime.sendMessage({ type: "connection" }).then(showConnection).catch(() => {
+  showConnection({ connected: false, detail: "Not connected. Reload the extension and try again." });
+});
+
 async function save() {
   const stored = await chrome.storage.local.get(["baseUrl", "token"]);
   const origin = allowedBase(stored.baseUrl);

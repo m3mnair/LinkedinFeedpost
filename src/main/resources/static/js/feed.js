@@ -133,9 +133,11 @@ function applyTarget() {
   const busy = state.clientCapture || state.phase === "starting" || state.phase === "collecting";
   $("start-capture").disabled = busy;
   $("collect").disabled = busy;
-  $("attach-status").textContent = state.attached
-    ? "Extension attached to this Chrome."
-    : "Extension is not attached. Download it and load it in this Chrome, then reopen the desk here.";
+  const attach = $("attach-status");
+  attach.dataset.connected = state.attached ? "yes" : "no";
+  attach.textContent = state.attached
+    ? "Connected. The extension is attached to this Chrome."
+    : "Not connected. Load the extension in this Chrome, then reopen this page.";
 }
 
 function renderStatus(status) {

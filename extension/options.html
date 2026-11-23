@@ -11,12 +11,16 @@
     input { width: 100%; margin-top: 4px; padding: 8px; border: 1px solid #e0d6c8; }
     button { margin-top: 16px; min-height: 36px; padding: 8px 14px; background: #211e1a; color: #f6f1e8; border: 0; border-radius: 6px; }
     p { color: #5e584e; }
+    #connection { font-weight: 650; }
+    #connection[data-connected="yes"] { color: #146c3a; }
+    #connection[data-connected="no"] { color: #9a3412; }
   </style>
 </head>
 <body>
   <main>
     <h1>Deskpost options</h1>
-    <p>The extension talks only to Deskpost on this computer, and only after you click Save on a LinkedIn tab.</p>
+    <p id="connection" data-connected="no">Checking connection.</p>
+    <p>The extension talks only to Deskpost on this computer. The icon shows On when connected and Off when it is not.</p>
     <form id="form">
       <label>Deskpost address
         <input id="base-url" value="http://127.0.0.1:8744" autocomplete="off" required>

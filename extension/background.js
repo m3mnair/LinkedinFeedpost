@@ -27,6 +27,7 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     return;
   }
   if (!message || message.type === "ping") {
+    showConnection();
     sendResponse({ ok: true, attached: true });
     return;
   }
@@ -50,6 +51,81 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
   }
   sendResponse({ ok: false, error: "Unknown request." });
 });
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (!message || message.type !== "connection") return;
+  showConnection()
+    .then(sendResponse)
+    .catch(() => sendResponse({ connected: false, detail: "Not connected. Start Deskpost on this computer." }));
+  return true;
+});
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms.create("deskpost-connection", { periodInMinutes: 1 });
+  showConnection();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  showConnection();
+});
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "deskpost-connection") showConnection();
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.baseUrl || changes.token)) showConnection();
+});
+
+function allowedBase(raw) {
+  try {
+    const url = new URL(raw || "http://127.0.0.1:8744");
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost") return "";
+    return url.origin;
+  } catch {
+    return "";
+  }
+}
+
+async function connectionState() {
+  const stored = await chrome.storage.local.get(["baseUrl", "token"]);
+  const origin = allowedBase(stored.baseUrl);
+  const token = typeof stored.token === "string" ? stored.token.trim() : "";
+  if (!origin) {
+    return { connected: false, detail: "Not connected. Set the Deskpost address in options." };
+  }
+  if (token.length < 8) {
+    return { connected: false, detail: "Not connected. Paste the local key from the desk into options." };
+  }
+  try {
+    const response = await fetch(origin + "/api/health", {
+      headers: { "X-Deskpost-Token": token },
+      cache: "no-store"
+    });
+    if (response.status === 401) {
+      return { connected: false, detail: "Not connected. The local key does not match Deskpost." };
+    }
+    if (!response.ok) {
+      return { connected: false, detail: "Not connected. Deskpost did not answer." };
+    }
+    return { connected: true, detail: "Connected to Deskpost on this computer." };
+  } catch {
+    return { connected: false, detail: "Not connected. Start Deskpost on this computer." };
+  }
+}
+
+async function showConnection() {
+  const state = await connectionState();
+  const text = state.connected ? "On" : "Off";
+  const color = state.connected ? "#1b7f4a" : "#9a3412";
+  await chrome.action.setBadgeText({ text });
+  await chrome.action.setBadgeBackgroundColor({ color });
+  await chrome.action.setTitle({
+    title: state.connected ? "Connected to Deskpost" : "Not connected to Deskpost"
+  });
+  return state;
+}
 
 function openFeedTab() {
   return chrome.windows.getLastFocused({ windowTypes: ["normal"] }).then((win) => {

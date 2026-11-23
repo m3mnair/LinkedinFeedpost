@@ -8,6 +8,9 @@
     main { padding: 14px; }
     h1 { font-size: 16px; margin: 0 0 8px; }
     p { margin: 0 0 10px; color: #5e584e; }
+    #connection { font-weight: 650; }
+    #connection[data-connected="yes"] { color: #146c3a; }
+    #connection[data-connected="no"] { color: #9a3412; }
     button { width: 100%; min-height: 36px; border: 0; border-radius: 6px; background: #211e1a; color: #f6f1e8; }
     a { color: #9a3412; }
   </style>
@@ -15,7 +18,8 @@
 <body>
   <main>
     <h1>Deskpost</h1>
-    <p id="status">Attached to this Chrome. Saves the LinkedIn post in the active tab. Clicking is the only time text is read.</p>
+    <p id="connection" data-connected="no">Checking connection.</p>
+    <p id="status">Saves the LinkedIn post in the active tab. Clicking is the only time text is read.</p>
     <button id="save" type="button">Save this post</button>
     <p><a href="#" id="options">Options</a></p>
   </main>

@@ -142,6 +142,23 @@ a.header-download {
 
 .feed-status { padding: 12px 14px 0; }
 
+.connection {
+  margin: 12px 14px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-weight: 650;
+}
+
+.connection[data-connected="yes"] {
+  background: #e5f4ea;
+  color: #146c3a;
+}
+
+.connection[data-connected="no"] {
+  background: #fde8e0;
+  color: #9a3412;
+}
+
 .open-actions { align-items: flex-end; }
 
 .open-where {
