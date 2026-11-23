@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deskpost</title>
+  <meta name="deskpost-token" th:content="${token}">
+  <meta name="theme-color" content="#211e1a">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/preview.css">
+</head>
+<body>
+  <noscript><p class="noscript">Deskpost needs JavaScript for the drafting desk.</p></noscript>
+  <header class="top">
+    <div class="brand">
+      <p class="eyebrow">Drafting desk</p>
+      <h1>Deskpost</h1>
+      <p class="lede">Write a LinkedIn post, import one from a PDF, or save the post already open in Chrome. The draft stays in your database. You publish it yourself.</p>
+    </div>
+    <div class="status-cluster">
+      <span class="browser-pill" id="browser-pill" data-state="starting"><i></i><span id="browser-label">Checking Chrome</span></span>
+      <span>Port <span id="port-label">8744</span></span>
+    </div>
+  </header>
+  <div id="banner" class="banner" hidden role="status"></div>
+  <main class="workspace">
+    <section class="pane" aria-label="Drafts">
+      <div class="pane-head">
+        <h2>Drafts</h2>
+        <button class="btn primary" id="new-post" type="button">New draft</button>
+      </div>
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="Search drafts" aria-label="Search drafts">
+      </div>
+      <div class="filters" role="group" aria-label="Filter by status">
+        <button class="chip" type="button" data-filter="ALL" aria-pressed="true">All</button>
+        <button class="chip" type="button" data-filter="DRAFT" aria-pressed="false">Drafts</button>
+        <button class="chip" type="button" data-filter="READY" aria-pressed="false">Ready</button>
+        <button class="chip" type="button" data-filter="ARCHIVED" aria-pressed="false">Archived</button>
+      </div>
+      <p class="empty-list" id="empty-list" hidden>Nothing on the desk yet. Start a draft, drop a PDF, or save a post from Chrome.</p>
+      <p class="empty-list" id="cap-note" hidden>Showing the 200 most recently updated drafts.</p>
+      <ul class="post-list" id="post-list"></ul>
+      <div class="drop">
+        <label id="pdf-drop">
+          Drop a LinkedIn post PDF, or click to import
+          <input id="pdf-input" type="file" accept="application/pdf,.pdf">
+        </label>
+      </div>
+      <div class="extension">
+        <h2>Chrome extension</h2>
+        <p>In Chrome, open extensions and load the unpacked extension folder from this project. Paste the local key below into the extension options, open a LinkedIn post, and click Deskpost. Text is read only when you click.</p>
+        <code id="local-key"></code>
+        <div class="row spaced">
+          <button class="btn" id="copy-key" type="button">Copy key</button>
+          <button class="btn" id="sample-post" type="button">Insert a sample</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" aria-label="Editor">
+      <div class="editor-empty" id="editor-empty">
+        <h2>Pick a draft or start one</h2>
+        <p class="hint">The feed card on the right updates as you write. A snapshot uses headless Chrome when it is ready. Deskpost does not sign in to LinkedIn.</p>
+      </div>
+      <form id="editor-form" hidden>
+        <div class="editor-bar">
+          <p class="source-line" id="source-line"></p>
+          <div class="row">
+            <button class="btn primary" id="save-post" type="submit">Save</button>
+            <button class="btn" id="copy-post" type="button">Copy text</button>
+          </div>
+        </div>
+        <div class="editor-main">
+          <label class="field">
+            <span>Working title</span>
+            <input class="title-input" id="field-title" name="title" required maxlength="180" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>Hook</span>
+            <textarea class="hook" id="field-hook" name="hook" maxlength="600" placeholder="The lines a reader sees before More"></textarea>
+          </label>
+          <label class="field">
+            <span>Body</span>
+            <textarea id="field-body" name="body" required maxlength="3000" placeholder="Write the rest of the post"></textarea>
+          </label>
+          <div class="split">
+            <label class="field">
+              <span>Hashtags</span>
+              <input id="field-tags" name="hashtags" maxlength="500" placeholder="#writing #craft">
+            </label>
+            <label class="field">
+              <span>Status</span>
+              <select id="field-status" name="status">
+                <option value="DRAFT">Draft</option>
+                <option value="READY">Ready</option>
+                <option value="ARCHIVED">Archived</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Schedule note</span>
+            <input id="field-schedule" name="schedule" type="datetime-local">
+          </label>
+          <p class="hint">The schedule is stored here. Deskpost does not post it for you. LinkedIn allows 3,000 characters.</p>
+          <div class="meter" id="meter">
+            <div class="meter-bar"><span id="meter-fill"></span></div>
+            <p id="meter-label">0 / 3,000</p>
+          </div>
+          <div class="row spaced-lg">
+            <button class="btn" id="snapshot-post" type="button">Snapshot with Chrome</button>
+            <button class="btn" id="duplicate-post" type="button">Duplicate</button>
+            <button class="btn danger" id="delete-post" type="button">Delete</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <aside class="pane" aria-label="Preview">
+      <div class="preview-head">
+        <h2>Feed preview</h2>
+        <p>A local card, not a LinkedIn page.</p>
+      </div>
+      <article class="feed-card" id="live-card">
+        <header class="feed-head">
+          <div class="avatar" aria-hidden="true">Y</div>
+          <div>
+            <p class="name">You</p>
+            <p class="headline">Drafts that stay on this machine</p>
+            <p class="meta">Local preview · not published</p>
+          </div>
+        </header>
+        <div class="copy">The preview appears as you write.</div>
+        <footer class="feed-foot"><span>0 / 3,000</span></footer>
+      </article>
+      <div class="snapshot-wrap">
+        <img id="snapshot-img" alt="Headless Chrome snapshot of this draft" hidden>
+        <p class="snapshot-note" id="snapshot-note"></p>
+      </div>
+      <form class="voice" id="voice-form">
+        <h2>Preview voice</h2>
+        <label>Display name
+          <input id="display-name" maxlength="80" required value="You">
+        </label>
+        <label>Headline
+          <input id="headline" maxlength="160" required value="Drafts that stay on this machine">
+        </label>
+        <div class="row spaced">
+          <button class="btn" type="submit">Save voice</button>
+        </div>
+        <p>Used only on the card and the Chrome snapshot.</p>
+      </form>
+      <p class="trust">Deskpost never signs in to LinkedIn and never sends the draft anywhere except this app and, if you click it, the extension on your machine.</p>
+    </aside>
+  </main>
+  <script src="/js/app.js"></script>
+</body>
+</html>

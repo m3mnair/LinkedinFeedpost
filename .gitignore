@@ -1,0 +1,10 @@
+target/
+data/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.playwright/
+*.log
+.DS_Store
