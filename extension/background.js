@@ -5,6 +5,7 @@ let stepTabId = null;
 let stepWindowId = null;
 let stepSeen = new Set();
 let stepSaved = 0;
+let stepNoted = "";
 
 function fromThisDesk(url) {
   try {
@@ -394,6 +395,7 @@ async function captureStep(message) {
   if (message && message.first) {
     stepSeen = new Set();
     stepSaved = 0;
+    stepNoted = "";
     stopCapture = false;
     await report(origin, token, "LinkedinFeedpost received Start capture in this Chrome.");
     const tab = await openFeedTab();
@@ -429,7 +431,11 @@ async function captureStep(message) {
   }
   const visible = (page.items && page.items.length) || 0;
   const where = (page.title || "LinkedIn") + " " + (page.url || "");
-  await report(origin, token, "LinkedinFeedpost sees " + visible + " posts on screen. Saved " + stepSaved + ". " + where);
+  const noteLine = "LinkedinFeedpost sees " + visible + " posts on screen. Saved " + stepSaved + ". " + where;
+  if (noteLine !== stepNoted) {
+    stepNoted = noteLine;
+    await report(origin, token, noteLine);
+  }
   if (page.needsLogin) {
     const detail = "Sign in on the LinkedIn tab in this Chrome. The password stays in Chrome. Then click Start capture.";
     await report(origin, token, detail);
@@ -494,8 +500,25 @@ async function captureStep(message) {
   }
   await chrome.scripting.executeScript({
     target: { tabId: stepTabId },
-    func: () => window.scrollBy(0, Math.max(900, window.innerHeight))
+    func: () => {
+      const cards = document.querySelectorAll("[data-view-name='feed-full-update'], [componentkey*='FeedType_MAIN_FEED'], div.feed-shared-update-v2");
+      const last = cards[cards.length - 1];
+      if (last && last.scrollIntoView) last.scrollIntoView({ block: "end" });
+      const boxes = [
+        document.scrollingElement,
+        document.querySelector("main"),
+        document.querySelector(".scaffold-finite-scroll"),
+        document.querySelector("[data-testid='mainFeed']")
+      ];
+      for (const box of boxes) {
+        if (!box) continue;
+        box.scrollTop = box.scrollHeight;
+      }
+      const height = document.documentElement.scrollHeight || document.body.scrollHeight || 0;
+      window.scrollTo(0, height);
+    }
   });
+  await delay(2000);
   return {
     ok: true,
     done: false,

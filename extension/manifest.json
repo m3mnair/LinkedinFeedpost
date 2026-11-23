@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LinkedinFeedpost",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "description": "Attaches to this Chrome. Start capture copies For you posts from this browser. It also saves the post you have open.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs9rBT2zZTixDEQtDITnabnvj/aOar+DLr4EoIIeAYk5kl0XVrp+ipgqq32opgjmnNf0o3cjNraahqAscu5a8cQ4wlQeDWBohqfU/wjgwPn1xLHcpb1rH/f7/m9FhSvJyG0SVRzz/QyOWK1I5V+/zAgJyzZ+u9VTTLeBD+n2X0OUaFnGP0qZ39YNx48MFp9B7vE2vKhz76ZkV4j65IhqAENjWs5KYZVafESuqkTKTwWPKtkiLyKEL0QyGbgoAQ1dcbWsYWwhWBGPOf/MILtQViwshlcBznqWbDbH9mZBdf2JEP6+GUL7xZWJ7tfEIeg+dAIkrZ9ExbUFtWR4lCf/hXwIDAQAB",
   "permissions": ["activeTab", "storage", "scripting", "alarms"],
