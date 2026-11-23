@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Deskpost options</title>
+  <style>
+    body { margin: 0; font: 16px/1.45 "Segoe UI", sans-serif; background: #efeae2; color: #211e1a; }
+    main { max-width: 36rem; margin: 32px auto; background: #fffdf8; border: 1px solid #e0d6c8; padding: 20px; }
+    h1 { font-size: 24px; margin: 0 0 8px; }
+    label { display: block; margin-top: 14px; }
+    input { width: 100%; margin-top: 4px; padding: 8px; border: 1px solid #e0d6c8; }
+    button { margin-top: 16px; min-height: 36px; padding: 8px 14px; background: #211e1a; color: #f6f1e8; border: 0; border-radius: 6px; }
+    p { color: #5e584e; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Deskpost options</h1>
+    <p>The extension talks only to Deskpost on this computer, and only after you click Save on a LinkedIn tab.</p>
+    <form id="form">
+      <label>Deskpost address
+        <input id="base-url" value="http://127.0.0.1:8744" autocomplete="off" required>
+      </label>
+      <label>Local key
+        <input id="token" autocomplete="off" required>
+      </label>
+      <button type="submit">Save options</button>
+    </form>
+    <p id="message"></p>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

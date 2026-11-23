@@ -1,5 +1,9 @@
 [
   {
+    "version": "1.2.0",
+    "summary": "Choose Server or This browser before Chrome opens. The extension attaches to the Chrome where you load it and opens For you in that window."
+  },
+  {
     "version": "1.1.0",
     "summary": "Download the Chrome extension from the desk. The button, the zip, and the extension all use this number."
   },

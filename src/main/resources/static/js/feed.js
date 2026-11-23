@@ -1,7 +1,9 @@
 const token = document.querySelector('meta[name="deskpost-token"]').content;
+const extensionId = document.querySelector('meta[name="deskpost-extension-id"]').content;
+const FEED_URL = "https://www.linkedin.com/feed/foryou/";
 const $ = (id) => document.getElementById(id);
 
-const state = { rows: [], phase: "idle" };
+const state = { rows: [], phase: "idle", attached: false };
 
 function banner(message, kind) {
   const el = $("banner");
@@ -104,13 +106,88 @@ function render(rows) {
   }
 }
 
+function targetValue() {
+  return $("open-target").value === "client" ? "client" : "server";
+}
+
+function applyTarget() {
+  const client = targetValue() === "client";
+  try {
+    localStorage.setItem("deskpost-open-target", client ? "client" : "server");
+  } catch {
+    // The choice still applies for this visit.
+  }
+  $("collect").textContent = client ? "Open in this browser" : "Open on server";
+  $("open-help").textContent = client
+    ? "Opens LinkedIn For you in the Chrome window you are using."
+    : "Opens Chrome on the computer that is running Deskpost, then collects posts from For you.";
+  const busy = state.phase === "starting" || state.phase === "collecting";
+  $("collect").disabled = !client && busy;
+  $("attach-status").textContent = state.attached
+    ? "Extension attached to this Chrome."
+    : "Extension is not attached. Download it and load it in this Chrome, then reopen the desk here.";
+}
+
 function renderStatus(status) {
   state.phase = status.phase;
   $("feed-status").textContent = `${status.detail} ${status.saved} saved, limit ${status.limit}.`;
   const busy = status.phase === "starting" || status.phase === "collecting";
   $("stop").hidden = !busy;
   $("continue").hidden = status.phase !== "needs-login";
-  $("collect").disabled = busy;
+  applyTarget();
+}
+
+function pingExtension() {
+  const runtime = window.chrome && chrome.runtime;
+  if (!extensionId || !runtime || !runtime.sendMessage) {
+    state.attached = false;
+    applyTarget();
+    return;
+  }
+  let settled = false;
+  const finish = (ok) => {
+    if (settled) return;
+    settled = true;
+    state.attached = ok;
+    applyTarget();
+  };
+  const timer = setTimeout(() => finish(false), 800);
+  try {
+    runtime.sendMessage(extensionId, { type: "ping" }, (response) => {
+      clearTimeout(timer);
+      const failed = runtime.lastError;
+      finish(!failed && !!response && response.attached === true);
+    });
+  } catch {
+    clearTimeout(timer);
+    finish(false);
+  }
+}
+
+function openInClient() {
+  const runtime = window.chrome && chrome.runtime;
+  if (state.attached && runtime && runtime.sendMessage) {
+    runtime.sendMessage(extensionId, { type: "open-foryou" }, (response) => {
+      const failed = runtime.lastError;
+      if (failed || !response || response.ok !== true) {
+        state.attached = false;
+        applyTarget();
+        const opened = window.open(FEED_URL, "_blank", "noopener,noreferrer");
+        banner(opened
+          ? "The extension did not answer. For you opened in this browser instead."
+          : "This browser blocked the new tab. Allow popups for Deskpost, or reload after the extension is attached.",
+          opened ? "info" : "error");
+        return;
+      }
+      banner("Opened For you in this Chrome. The extension is attached to this browser.", "info");
+    });
+    return;
+  }
+  const opened = window.open(FEED_URL, "_blank", "noopener,noreferrer");
+  banner(opened
+    ? "For you opened in this browser. Load the extension in this Chrome so it stays attached."
+    : "This browser blocked the new tab. Allow popups for Deskpost, or load the extension in this Chrome.",
+    opened ? "info" : "error");
 }
 
 async function refresh() {
@@ -122,7 +199,7 @@ async function refresh() {
 async function collect() {
   try {
     renderStatus(await api("/api/feed/collect", { method: "POST" }));
-    banner("Chrome is opening your For you feed.", "info");
+    banner("Chrome is opening on the server.", "info");
   } catch (error) {
     banner(error.message, "error");
   }
@@ -183,7 +260,18 @@ async function excel() {
 }
 
 function bind() {
-  $("collect").addEventListener("click", collect);
+  try {
+    const saved = localStorage.getItem("deskpost-open-target");
+    if (saved === "client" || saved === "server") $("open-target").value = saved;
+  } catch {
+    // Keep the server choice shown in the page.
+  }
+  applyTarget();
+  $("open-target").addEventListener("change", applyTarget);
+  $("collect").addEventListener("click", () => {
+    if (targetValue() === "client") openInClient();
+    else collect();
+  });
   $("continue").addEventListener("click", collect);
   $("stop").addEventListener("click", () => {
     api("/api/feed/stop", { method: "POST" }).then(renderStatus).catch((error) => banner(error.message, "error"));
@@ -199,6 +287,7 @@ function bind() {
 }
 
 bind();
+pingExtension();
 refresh().catch((error) => banner(error.message, "error"));
 setInterval(() => {
   if (state.phase === "starting" || state.phase === "collecting" || state.phase === "needs-login") {

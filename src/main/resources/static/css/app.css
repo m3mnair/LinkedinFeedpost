@@ -142,6 +142,27 @@ a.header-download {
 
 .feed-status { padding: 12px 14px 0; }
 
+.open-actions { align-items: flex-end; }
+
+.open-where {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: min(100%, 280px);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.open-where select {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  padding: 6px 10px;
+  font-size: 16px;
+}
+
 .paste-row {
   display: flex;
   gap: 8px;
@@ -192,6 +213,9 @@ td a { color: var(--accent); overflow-wrap: anywhere; }
 @media (max-width: 800px) {
   .paste-row { flex-direction: column; align-items: stretch; }
   .app-nav { width: 100%; }
+  .pane-head { flex-direction: column; align-items: stretch; }
+  .open-actions { align-items: stretch; }
+  .open-where, .open-where select { width: 100%; }
 }
 
 .banner {

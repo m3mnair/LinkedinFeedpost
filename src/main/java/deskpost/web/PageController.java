@@ -1,5 +1,6 @@
 package deskpost.web;
 
+import deskpost.ExtensionClient;
 import deskpost.config.TokenAuthFilter;
 import deskpost.service.ReleaseCatalog;
 import deskpost.service.TokenService;
@@ -38,6 +39,7 @@ public class PageController {
   private void remember(HttpServletRequest request, HttpServletResponse response, Model model) {
     model.addAttribute("token", tokens.token());
     model.addAttribute("version", releases.version());
+    model.addAttribute("extensionId", ExtensionClient.ID);
     model.addAttribute("releases", releases.releases());
     ResponseCookie cookie = ResponseCookie.from(TokenAuthFilter.COOKIE, tokens.token())
         .httpOnly(true)

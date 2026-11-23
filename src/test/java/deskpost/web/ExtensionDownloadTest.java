@@ -32,20 +32,25 @@ class ExtensionDownloadTest {
   void pagesOfferADownloadButtonForEveryRelease() {
     ResponseEntity<String> drafts = http.getForEntity("/", String.class);
     assertEquals(HttpStatus.OK, drafts.getStatusCode());
+    assertTrue(drafts.getBody().contains("Download extension 1.2.0"));
     assertTrue(drafts.getBody().contains("Download extension 1.1.0"));
     assertTrue(drafts.getBody().contains("Download extension 1.0.0"));
-    assertTrue(drafts.getBody().contains("deskpost-extension-1.1.0.zip"));
-    assertTrue(drafts.getBody().contains("deskpost-extension-1.0.0.zip"));
-    assertTrue(drafts.getBody().contains("Version 1.1.0"));
+    assertTrue(drafts.getBody().contains("deskpost-extension-1.2.0.zip"));
+    assertTrue(drafts.getBody().contains("Version 1.2.0"));
 
     ResponseEntity<String> feed = http.getForEntity("/feed", String.class);
     assertEquals(HttpStatus.OK, feed.getStatusCode());
-    assertTrue(feed.getBody().contains("Download extension 1.1.0"));
-    assertTrue(feed.getBody().contains("Version 1.1.0"));
+    assertTrue(feed.getBody().contains("Download extension 1.2.0"));
+    assertTrue(feed.getBody().contains("Version 1.2.0"));
+    assertTrue(feed.getBody().contains("Open Chrome in"));
+    assertTrue(feed.getBody().contains(">Server</option>"));
+    assertTrue(feed.getBody().contains(">This browser</option>"));
+    assertTrue(feed.getBody().contains("nnpmoebhbdllhjacmlmaccgegbgogafh"));
   }
 
   @Test
   void eachReleaseDownloadsAZipStampedWithThatVersion() throws Exception {
+    assertZip("1.2.0");
     assertZip("1.1.0");
     assertZip("1.0.0");
 
@@ -81,5 +86,22 @@ class ExtensionDownloadTest {
     assertEquals(version, tree.path("version").asText());
     assertEquals("Deskpost", tree.path("name").asText());
     assertTrue(notes.contains("version " + version));
+    if ("1.2.0".equals(version)) {
+      assertEquals("background.js", tree.path("background").path("service_worker").asText());
+      assertTrue(tree.path("externally_connectable").path("matches").toString().contains("http://localhost/*"));
+      assertEquals("nnpmoebhbdllhjacmlmaccgegbgogafh", extensionId(tree.path("key").asText()));
+    }
+  }
+
+  private static String extensionId(String key) throws Exception {
+    byte[] pub = java.util.Base64.getDecoder().decode(key);
+    byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(pub);
+    StringBuilder id = new StringBuilder();
+    for (int i = 0; i < 16; i++) {
+      int value = digest[i] & 0xff;
+      id.append((char) ('a' + (value >> 4)));
+      id.append((char) ('a' + (value & 0xf)));
+    }
+    return id.toString();
   }
 }
