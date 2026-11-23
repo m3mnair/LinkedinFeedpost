@@ -13,6 +13,11 @@ server:
         secure: false
 
 spring:
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-store: true
   servlet:
     multipart:
       max-file-size: 8MB

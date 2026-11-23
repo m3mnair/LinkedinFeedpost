@@ -13,8 +13,8 @@
 
   <groupId>app.deskpost</groupId>
   <artifactId>deskpost</artifactId>
-  <version>1.8.0</version>
-  <name>Deskpost</name>
+  <version>1.9.0</version>
+  <name>LinkedinFeedpost</name>
   <description>Local drafting desk and For you link grid for LinkedIn posts, stored in SQLite.</description>
 
   <properties>

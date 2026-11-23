@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Deskpost</title>
+  <title>LinkedinFeedpost</title>
   <meta name="deskpost-token" th:content="${token}">
   <meta name="theme-color" content="#211e1a">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -11,11 +11,11 @@
   <link rel="stylesheet" href="/css/preview.css">
 </head>
 <body>
-  <noscript><p class="noscript">Deskpost needs JavaScript for the drafting desk.</p></noscript>
+  <noscript><p class="noscript">LinkedinFeedpost needs JavaScript for the drafting desk.</p></noscript>
   <header class="top">
     <div class="brand">
       <p class="eyebrow">Drafting desk</p>
-      <h1>Deskpost</h1>
+      <h1>LinkedinFeedpost</h1>
       <p class="lede">Write a LinkedIn post, import one from a PDF, or save the post already open in Chrome. The For you page copies links from your own feed into a grid. You publish drafts yourself.</p>
     </div>
     <nav class="app-nav" aria-label="Sections">
@@ -25,7 +25,7 @@
     </nav>
     <div class="status-cluster">
       <span class="browser-pill" id="browser-pill" data-state="starting"><i></i><span id="browser-label">Checking Chrome</span></span>
-      <span th:text="'Version ' + ${version}">Version 1.8.0</span>
+      <span th:text="'Version ' + ${version}">Version 1.9.0</span>
       <span>Port <span id="port-label">8744</span></span>
     </div>
   </header>
@@ -69,7 +69,7 @@
     <section class="pane" aria-label="Editor">
       <div class="editor-empty" id="editor-empty">
         <h2>Pick a draft or start one</h2>
-        <p class="hint">The feed card on the right updates as you write. A snapshot uses headless Chrome when it is ready. Deskpost does not sign in to LinkedIn.</p>
+        <p class="hint">The feed card on the right updates as you write. A snapshot uses headless Chrome when it is ready. LinkedinFeedpost does not sign in to LinkedIn.</p>
       </div>
       <form id="editor-form" hidden>
         <div class="editor-bar">
@@ -110,7 +110,7 @@
             <span>Schedule note</span>
             <input id="field-schedule" name="schedule" type="datetime-local">
           </label>
-          <p class="hint">The schedule is stored here. Deskpost does not post it for you. LinkedIn allows 3,000 characters.</p>
+          <p class="hint">The schedule is stored here. LinkedinFeedpost does not post it for you. LinkedIn allows 3,000 characters.</p>
           <div class="meter" id="meter">
             <div class="meter-bar"><span id="meter-fill"></span></div>
             <p id="meter-label">0 / 3,000</p>
@@ -158,7 +158,7 @@
         </div>
         <p>Used only on the card and the Chrome snapshot.</p>
       </form>
-      <p class="trust">Deskpost never signs in to LinkedIn and never sends the draft anywhere except this app and, if you click it, the extension on your machine.</p>
+      <p class="trust">LinkedinFeedpost never signs in to LinkedIn and never sends the draft anywhere except this app and, if you click it, the extension on your machine.</p>
     </aside>
   </main>
   <script src="/js/app.js"></script>

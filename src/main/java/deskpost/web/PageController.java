@@ -49,5 +49,6 @@ public class PageController {
         .secure(request.isSecure())
         .build();
     response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
   }
 }

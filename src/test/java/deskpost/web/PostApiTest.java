@@ -38,7 +38,7 @@ class PostApiTest {
   void pageRendersAndApiRequiresTheLocalKey() {
     ResponseEntity<String> page = http.getForEntity("/", String.class);
     assertEquals(HttpStatus.OK, page.getStatusCode());
-    assertTrue(page.getBody().contains("Deskpost"));
+    assertTrue(page.getBody().contains("LinkedinFeedpost"));
     assertTrue(page.getBody().contains("test-token-value-123"));
 
     ResponseEntity<String> denied = http.getForEntity("/api/posts", String.class);

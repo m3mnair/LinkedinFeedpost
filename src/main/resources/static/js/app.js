@@ -423,7 +423,7 @@ async function insertSample() {
       json: {
         title: "The first two lines do the work",
         hook: "Most posts die in the first two lines.",
-        body: "Write the hook as if the reader will only see that. Then earn the rest.\n\nDeskpost keeps the draft in a local database, counts toward LinkedIn's 3,000 characters, and can snapshot the card with headless Chrome. You still publish it yourself.",
+        body: "Write the hook as if the reader will only see that. Then earn the rest.\n\nLinkedinFeedpost keeps the draft in a local database, counts toward LinkedIn's 3,000 characters, and can snapshot the card with headless Chrome. You still publish it yourself.",
         hashtags: "#writing #craft",
         status: "DRAFT",
         source: "SAMPLE"

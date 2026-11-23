@@ -56,7 +56,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || message.type !== "connection") return;
   showConnection()
     .then(sendResponse)
-    .catch(() => sendResponse({ connected: false, detail: "Not connected. Start Deskpost on this computer." }));
+    .catch(() => sendResponse({ connected: false, detail: "Not connected. Start LinkedinFeedpost on this computer." }));
   return true;
 });
 
@@ -93,7 +93,7 @@ async function connectionState() {
   const origin = allowedBase(stored.baseUrl);
   const token = typeof stored.token === "string" ? stored.token.trim() : "";
   if (!origin) {
-    return { connected: false, detail: "Not connected. Set the Deskpost address in options." };
+    return { connected: false, detail: "Not connected. Set the LinkedinFeedpost address in options." };
   }
   if (token.length < 8) {
     return { connected: false, detail: "Not connected. Paste the local key from the desk into options." };
@@ -104,14 +104,14 @@ async function connectionState() {
       cache: "no-store"
     });
     if (response.status === 401) {
-      return { connected: false, detail: "Not connected. The local key does not match Deskpost." };
+      return { connected: false, detail: "Not connected. The local key does not match LinkedinFeedpost." };
     }
     if (!response.ok) {
-      return { connected: false, detail: "Not connected. Deskpost did not answer." };
+      return { connected: false, detail: "Not connected. LinkedinFeedpost did not answer." };
     }
     return { connected: true, detail: "Connected to LinkedinFeedpost on this computer." };
   } catch {
-    return { connected: false, detail: "Not connected. Start Deskpost on this computer." };
+    return { connected: false, detail: "Not connected. Start LinkedinFeedpost on this computer." };
   }
 }
 
@@ -219,7 +219,7 @@ async function savePost(origin, token, postUrl, dataUrl) {
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.error || "Deskpost refused a post.");
+    throw new Error(data.error || "LinkedinFeedpost refused a post.");
   }
   return "saved";
 }
@@ -243,7 +243,7 @@ async function captureInThisChrome(message) {
   const origin = deskOrigin(message && message.baseUrl);
   const token = message && typeof message.token === "string" ? message.token.trim() : "";
   if (!origin || token.length < 8 || token.length > 200) {
-    return { ok: false, error: "Deskpost did not send a local key. Reload this page and try again." };
+    return { ok: false, error: "LinkedinFeedpost did not send a local key. Reload this page and try again." };
   }
   await report(origin, token, "LinkedinFeedpost received Start capture in this Chrome.");
   const tab = await openFeedTab();

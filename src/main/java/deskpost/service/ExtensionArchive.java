@@ -80,7 +80,7 @@ public class ExtensionArchive {
         2. In Chrome, open chrome://extensions
         3. Turn on Developer mode.
         4. Click Load unpacked and choose this folder.
-        5. On the Deskpost page, copy the local key into the extension options.
+        5. On the LinkedinFeedpost page, copy the local key into the extension options.
         6. Open a LinkedIn post and click Save this post.
 
         Chrome lists this extension as version %s.

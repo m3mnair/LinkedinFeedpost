@@ -142,7 +142,7 @@ function applyTarget() {
   $("collect").textContent = client ? "Open in this browser" : "Open on server";
   $("open-help").textContent = client
     ? "Open adds a new tab in the Chrome you are using. A window is used only when Chrome is not already open."
-    : "Open adds a new tab on the computer running Deskpost when Chrome is already open.";
+    : "Open adds a new tab on the computer running LinkedinFeedpost when Chrome is already open.";
   const busy = state.clientCapture || state.phase === "starting" || state.phase === "collecting";
   $("start-capture").disabled = busy;
   $("collect").disabled = busy;
@@ -223,7 +223,7 @@ function openInClient() {
         const opened = openTabHere();
         banner(opened
           ? "The extension did not answer. For you opened in a new tab in this browser."
-          : "This browser blocked the new tab. Allow popups for Deskpost, or reload after the extension is attached.",
+          : "This browser blocked the new tab. Allow popups for LinkedinFeedpost, or reload after the extension is attached.",
           opened ? "info" : "error");
         return;
       }
@@ -234,7 +234,7 @@ function openInClient() {
   const opened = openTabHere();
   banner(opened
     ? "For you opened in a new tab in this browser. Load the extension in this Chrome so it stays attached."
-    : "This browser blocked the new tab. Allow popups for Deskpost, or load the extension in this Chrome.",
+    : "This browser blocked the new tab. Allow popups for LinkedinFeedpost, or load the extension in this Chrome.",
     opened ? "info" : "error");
 }
 

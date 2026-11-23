@@ -20,7 +20,7 @@ function showConnection(state) {
   line.dataset.connected = connected ? "yes" : "no";
   line.textContent = state && state.detail
     ? state.detail
-    : "Not connected. Start Deskpost on this computer.";
+    : "Not connected. Start LinkedinFeedpost on this computer.";
 }
 
 function refreshConnection() {
@@ -43,7 +43,7 @@ form.addEventListener("submit", (event) => {
     return;
   }
   chrome.storage.local.set({ baseUrl: origin, token: token.value.trim() }).then(() => {
-    message.textContent = "Saved. The line above says Connected when Deskpost accepts this key.";
+    message.textContent = "Saved. The line above says Connected when LinkedinFeedpost accepts this key.";
     refreshConnection();
   });
 });

@@ -139,7 +139,7 @@ public class FeedCollector {
     Page page = openFeed();
     if (FeedSignIn.required(page.url(), page.title())) {
       phase = "needs-login";
-      detail = "Sign in in the Chrome tab. Deskpost does not see your password. Then click Start capture.";
+      detail = "Sign in in the Chrome tab. LinkedinFeedpost does not see your password. Then click Start capture.";
       return;
     }
     phase = "idle";

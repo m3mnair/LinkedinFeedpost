@@ -44,7 +44,7 @@ function showConnection(state) {
   line.dataset.connected = connected ? "yes" : "no";
   line.textContent = state && state.detail
     ? state.detail
-    : "Not connected. Start Deskpost on this computer.";
+    : "Not connected. Start LinkedinFeedpost on this computer.";
 }
 
 chrome.runtime.sendMessage({ type: "connection" }).then(showConnection).catch(() => {
@@ -55,11 +55,11 @@ async function save() {
   const stored = await chrome.storage.local.get(["baseUrl", "token"]);
   const origin = allowedBase(stored.baseUrl);
   if (!origin) {
-    setStatus("Set the Deskpost address to this computer in options.");
+    setStatus("Set the LinkedinFeedpost address to this computer in options.");
     return;
   }
   if (!stored.token) {
-    setStatus("Paste the Deskpost local key in options.");
+    setStatus("Paste the LinkedinFeedpost local key in options.");
     return;
   }
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -108,14 +108,14 @@ async function save() {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    setStatus(data.error || "Deskpost refused the save.");
+    setStatus(data.error || "LinkedinFeedpost refused the save.");
     return;
   }
-  setStatus("Saved draft " + data.id + " in Deskpost.");
+  setStatus("Saved draft " + data.id + " in LinkedinFeedpost.");
 }
 
 document.getElementById("save").addEventListener("click", () => {
-  save().catch(() => setStatus("Could not reach Deskpost on this computer."));
+  save().catch(() => setStatus("Could not reach LinkedinFeedpost on this computer."));
 });
 document.getElementById("options").addEventListener("click", (event) => {
   event.preventDefault();
