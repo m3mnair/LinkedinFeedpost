@@ -39,7 +39,7 @@ Tests ignore `DATABASE_URL` and use their own SQLite file.
 
 ## Versions
 
-The desk shows one release, the `<version>` in `pom.xml`. The download button, the zip name, and the extension manifest use that number. For a new release, raise it in `pom.xml`, set the same number in `extension/manifest.json`, and replace the entry in `src/main/resources/releases.json`. The app refuses to start when those numbers disagree. This release is 1.7.0. Reload the extension after each new download. Chrome lists it as LinkedinFeedpost. The icon shows On when it can reach Deskpost and Off when it cannot. Open the icon to read Connected or Not connected. Start capture writes each step to `data/capture.log` and to the Capture log on the For you page.
+The desk shows one release, the `<version>` in `pom.xml`. The download button, the zip name, and the extension manifest use that number. For a new release, raise it in `pom.xml`, set the same number in `extension/manifest.json`, and replace the entry in `src/main/resources/releases.json`. The app refuses to start when those numbers disagree. This release is 1.8.0. The download is named LinkedinFeedpost-1.8.0.zip. Reload the extension after each new download. Chrome lists it as LinkedinFeedpost. The icon shows On when it can reach Deskpost and Off when it cannot. Open the icon to read Connected or Not connected. Start capture writes each step to `data/capture.log` and to the Capture log on the For you page.
 
 ## Tests
 

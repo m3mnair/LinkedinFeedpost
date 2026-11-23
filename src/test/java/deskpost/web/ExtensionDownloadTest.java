@@ -33,17 +33,20 @@ class ExtensionDownloadTest {
   void pagesOfferOnlyTheCurrentExtension() {
     ResponseEntity<String> drafts = http.getForEntity("/", String.class);
     assertEquals(HttpStatus.OK, drafts.getStatusCode());
-    assertTrue(drafts.getBody().contains("Download extension 1.7.0"));
+    assertTrue(drafts.getBody().contains("Download LinkedinFeedpost 1.8.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.2.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.0.0"));
-    assertTrue(drafts.getBody().contains("deskpost-extension-1.7.0.zip"));
-    assertTrue(drafts.getBody().contains("Version 1.7.0"));
+    assertTrue(drafts.getBody().contains("LinkedinFeedpost-1.8.0.zip"));
+    assertFalse(drafts.getBody().contains("deskpost-extension"));
+    assertTrue(drafts.getBody().contains("Version 1.8.0"));
 
     ResponseEntity<String> feed = http.getForEntity("/feed", String.class);
     assertEquals(HttpStatus.OK, feed.getStatusCode());
-    assertTrue(feed.getBody().contains("Download extension 1.7.0"));
+    assertTrue(feed.getBody().contains("Download LinkedinFeedpost 1.8.0"));
+    assertTrue(feed.getBody().contains("LinkedinFeedpost-1.8.0.zip"));
+    assertFalse(feed.getBody().contains("deskpost-extension"));
     assertFalse(feed.getBody().contains("Download extension 1.2.0"));
-    assertTrue(feed.getBody().contains("Version 1.7.0"));
+    assertTrue(feed.getBody().contains("Version 1.8.0"));
     assertTrue(feed.getBody().contains("Checking whether the extension is connected."));
     assertTrue(feed.getBody().contains("Capture log"));
     assertTrue(feed.getBody().contains("data/capture.log"));
@@ -57,7 +60,7 @@ class ExtensionDownloadTest {
 
   @Test
   void eachReleaseDownloadsAZipStampedWithThatVersion() throws Exception {
-    assertZip("1.7.0");
+    assertZip("1.8.0");
 
     ResponseEntity<String> older = http.getForEntity("/extension/deskpost-extension-1.2.0.zip", String.class);
     assertEquals(HttpStatus.NOT_FOUND, older.getStatusCode());
@@ -66,10 +69,14 @@ class ExtensionDownloadTest {
   }
 
   private void assertZip(String version) throws Exception {
-    ResponseEntity<byte[]> response = http.getForEntity("/extension/deskpost-extension-" + version + ".zip", byte[].class);
+    ResponseEntity<byte[]> response = http.getForEntity("/extension/LinkedinFeedpost-" + version + ".zip", byte[].class);
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertEquals(MediaType.parseMediaType("application/zip"), response.getHeaders().getContentType());
-    assertTrue(response.getHeaders().getContentDisposition().getFilename().equals("deskpost-extension-" + version + ".zip"));
+    assertTrue(response.getHeaders().getContentDisposition().getFilename().equals("LinkedinFeedpost-" + version + ".zip"));
+
+    ResponseEntity<byte[]> alias = http.getForEntity("/extension/deskpost-extension-" + version + ".zip", byte[].class);
+    assertEquals(HttpStatus.OK, alias.getStatusCode());
+    assertTrue(alias.getHeaders().getContentDisposition().getFilename().equals("LinkedinFeedpost-" + version + ".zip"));
 
     Set<String> names = new HashSet<>();
     String manifest = null;
@@ -101,7 +108,7 @@ class ExtensionDownloadTest {
     assertEquals(version, tree.path("version").asText());
     assertEquals("LinkedinFeedpost", tree.path("name").asText());
     assertTrue(notes.contains("version " + version));
-    if ("1.7.0".equals(version)) {
+    if ("1.8.0".equals(version)) {
       assertEquals("background.js", tree.path("background").path("service_worker").asText());
       assertTrue(tree.path("externally_connectable").path("matches").toString().contains("http://localhost/*"));
       assertTrue(tree.path("permissions").toString().contains("alarms"));

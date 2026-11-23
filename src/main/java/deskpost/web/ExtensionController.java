@@ -24,12 +24,15 @@ public class ExtensionController {
     this.archive = archive;
   }
 
-  @GetMapping("/extension/deskpost-extension.zip")
+  @GetMapping({"/extension/LinkedinFeedpost.zip", "/extension/deskpost-extension.zip"})
   public ResponseEntity<byte[]> current() {
     return zip(releases.version());
   }
 
-  @GetMapping("/extension/deskpost-extension-{version:\\d+\\.\\d+\\.\\d+}.zip")
+  @GetMapping({
+    "/extension/LinkedinFeedpost-{version:\\d+\\.\\d+\\.\\d+}.zip",
+    "/extension/deskpost-extension-{version:\\d+\\.\\d+\\.\\d+}.zip"
+  })
   public ResponseEntity<byte[]> version(@PathVariable String version) {
     if (!releases.downloadable(version)) {
       throw new RequestProblem(404, "No extension was published for that version.");
@@ -38,9 +41,10 @@ public class ExtensionController {
   }
 
   private ResponseEntity<byte[]> zip(String version) {
+    String filename = "LinkedinFeedpost-" + version + ".zip";
     return ResponseEntity.ok()
         .contentType(ZIP)
-        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"deskpost-extension-" + version + ".zip\"")
+        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
         .cacheControl(CacheControl.noStore())
         .body(archive.zip(version));
   }

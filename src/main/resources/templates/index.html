@@ -21,11 +21,11 @@
     <nav class="app-nav" aria-label="Sections">
       <a href="/" aria-current="page">Drafts</a>
       <a href="/feed">For you</a>
-      <a class="header-download" th:href="@{/extension/deskpost-extension-{version}.zip(version=${version})}" th:text="'Download extension ' + ${version}" th:download="'deskpost-extension-' + ${version} + '.zip'">Download extension</a>
+      <a class="header-download" th:href="@{/extension/LinkedinFeedpost-{version}.zip(version=${version})}" th:text="'Download LinkedinFeedpost ' + ${version}" th:download="'LinkedinFeedpost-' + ${version} + '.zip'">Download extension</a>
     </nav>
     <div class="status-cluster">
       <span class="browser-pill" id="browser-pill" data-state="starting"><i></i><span id="browser-label">Checking Chrome</span></span>
-      <span th:text="'Version ' + ${version}">Version 1.7.0</span>
+      <span th:text="'Version ' + ${version}">Version 1.8.0</span>
       <span>Port <span id="port-label">8744</span></span>
     </div>
   </header>
@@ -57,7 +57,7 @@
       <div class="extension">
         <h2>Chrome extension</h2>
         <p>Download the current extension, unzip it, then open chrome://extensions, turn on Developer mode, and choose Load unpacked in the Chrome you are using. That attaches it to this browser. On For you, choose This browser and click Start capture. Paste the local key below into the extension options, open a LinkedIn post, and click Save this post. Text is read only when you click.</p>
-        <a class="btn primary" th:href="@{/extension/deskpost-extension-{version}.zip(version=${version})}" th:text="'Download extension ' + ${version}" th:download="'deskpost-extension-' + ${version} + '.zip'">Download extension</a>
+        <a class="btn primary" th:href="@{/extension/LinkedinFeedpost-{version}.zip(version=${version})}" th:text="'Download LinkedinFeedpost ' + ${version}" th:download="'LinkedinFeedpost-' + ${version} + '.zip'">Download extension</a>
         <code id="local-key"></code>
         <div class="row spaced">
           <button class="btn" id="copy-key" type="button">Copy key</button>

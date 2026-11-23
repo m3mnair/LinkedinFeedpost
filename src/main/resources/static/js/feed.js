@@ -1,5 +1,5 @@
 const token = document.querySelector('meta[name="deskpost-token"]').content;
-const extensionId = document.querySelector('meta[name="deskpost-extension-id"]').content;
+const extensionId = document.querySelector('meta[name="linkedinfeedpost-extension-id"]').content;
 const FEED_URL = "https://www.linkedin.com/feed/foryou/";
 const $ = (id) => document.getElementById(id);
 
