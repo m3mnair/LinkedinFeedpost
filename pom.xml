@@ -13,7 +13,7 @@
 
   <groupId>app.deskpost</groupId>
   <artifactId>deskpost</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <name>Deskpost</name>
   <description>Local drafting desk and For you link grid for LinkedIn posts, stored in SQLite.</description>
 
@@ -77,6 +77,28 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-extension</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.outputDirectory}/extension</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/extension</directory>
+                  <filtering>false</filtering>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

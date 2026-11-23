@@ -1,6 +1,7 @@
 package deskpost.web;
 
 import deskpost.config.TokenAuthFilter;
+import deskpost.service.ReleaseCatalog;
 import deskpost.service.TokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -15,9 +16,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class PageController {
 
   private final TokenService tokens;
+  private final ReleaseCatalog releases;
 
-  public PageController(TokenService tokens) {
+  public PageController(TokenService tokens, ReleaseCatalog releases) {
     this.tokens = tokens;
+    this.releases = releases;
   }
 
   @GetMapping("/")
@@ -34,6 +37,8 @@ public class PageController {
 
   private void remember(HttpServletRequest request, HttpServletResponse response, Model model) {
     model.addAttribute("token", tokens.token());
+    model.addAttribute("version", releases.version());
+    model.addAttribute("releases", releases.releases());
     ResponseCookie cookie = ResponseCookie.from(TokenAuthFilter.COOKIE, tokens.token())
         .httpOnly(true)
         .sameSite("Strict")

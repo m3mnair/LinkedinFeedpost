@@ -11,6 +11,9 @@ public class DeskpostProperties {
   /** When false, snapshots stay off and the on-screen preview is the only preview. */
   private boolean browser = true;
 
+  /** Release number. Maven writes this from the project version. */
+  private String version = "";
+
   public String getToken() {
     return token;
   }
@@ -25,5 +28,13 @@ public class DeskpostProperties {
 
   public void setBrowser(boolean browser) {
     this.browser = browser;
+  }
+
+  public String getVersion() {
+    return version;
+  }
+
+  public void setVersion(String version) {
+    this.version = version;
   }
 }

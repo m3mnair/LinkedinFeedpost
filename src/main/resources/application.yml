@@ -35,6 +35,7 @@ spring:
 deskpost:
   token: ${DESKPOST_TOKEN:}
   browser: true
+  version: @project.version@
 
 logging:
   level:

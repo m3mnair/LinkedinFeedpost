@@ -87,6 +87,8 @@ button { cursor: pointer; }
   text-align: right;
 }
 
+.status-cluster > span { white-space: nowrap; }
+
 .browser-pill {
   display: inline-flex;
   align-items: center;
@@ -112,6 +114,7 @@ button { cursor: pointer; }
   display: flex;
   gap: 8px;
   flex: none;
+  flex-wrap: wrap;
 }
 
 .app-nav a {
@@ -126,6 +129,13 @@ button { cursor: pointer; }
 .app-nav a[aria-current="page"] {
   background: #f6f1e8;
   color: var(--ink);
+}
+
+a.header-download {
+  color: var(--ink);
+  background: #f6f1e8;
+  border-color: #f6f1e8;
+  white-space: nowrap;
 }
 
 .feed-page { padding: 16px; }
@@ -265,6 +275,17 @@ td a { color: var(--accent); overflow-wrap: anywhere; }
 
 .btn.primary { border-radius: 6px; }
 
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  text-decoration: none;
+  color: inherit;
+}
+
+a.btn.primary { color: #f6f1e8; }
+
 .btn.danger { color: var(--danger); }
 
 .search-wrap { padding: 10px 14px 0; }
@@ -338,6 +359,18 @@ td a { color: var(--accent); overflow-wrap: anywhere; }
 
 .extension { border-top: 1px solid var(--line); }
 .extension p, .voice p { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+
+.release-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.release-list li { display: grid; gap: 4px; }
+
+.release-summary { color: var(--muted); font-size: 14px; line-height: 1.45; }
 #local-key {
   display: block;
   margin-top: 8px;

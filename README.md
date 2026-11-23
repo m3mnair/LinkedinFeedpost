@@ -22,7 +22,7 @@ The first launch may take a moment while Playwright prepares its driver. Snapsho
 - Mark a draft ready, archive it, duplicate it, or keep a schedule note. The schedule is stored only.
 - Drop in a PDF export of a post. The text becomes a new draft.
 - Snapshot the feed card with headless Chrome. The image is stored next to the draft.
-- Load `extension/` in Chrome as an unpacked extension (`chrome://extensions`). Copy the local key from the desk into the extension options, open a LinkedIn post, and click **Save this post**. The extension reads the page only when you click.
+- Download the Chrome extension from the desk. The header button is the current release, and the Drafts page lists every release with its own **Download extension** button and version number. Unzip the file, open `chrome://extensions`, turn on Developer mode, and choose **Load unpacked**. Copy the local key from the desk into the extension options, open a LinkedIn post, and click **Save this post**. The extension reads the page only when you click. You can still load the `extension/` folder unpacked when you are working from a checkout of the current release.
 - Open **For you**. Collect walks `https://www.linkedin.com/feed/foryou/` in a Chrome window on your computer. For each post it snapshots the card, opens the ••• menu, and uses **Copy link to post**. The grid stores the URL, the date copied, and the snapshot, up to 100 rows. Check one, several, or all, then delete those rows or copy them to Excel. You can also paste a link by hand. Sign in yourself when Chrome asks. The drafting desk stays on the Drafts page.
 
 ## Database
@@ -36,6 +36,16 @@ DATABASE_URL=postgresql://desk:secret@localhost:5432/deskpost mvn spring-boot:ru
 ```
 
 Tests ignore `DATABASE_URL` and use their own SQLite file.
+
+## Versions
+
+The release number is the `<version>` in `pom.xml`. The desk, the download button, the zip name, and the extension manifest all use it. For each release:
+
+1. Copy `extension/` to `src/main/resources/extension-releases/<current-version>/` before changing the extension files, if that snapshot is not already there.
+2. Raise the version in `pom.xml` and set the same number in `extension/manifest.json`.
+3. Add that release at the top of `src/main/resources/releases.json`.
+
+The app refuses to start when those three numbers disagree. This release is 1.1.0. The previous one is 1.0.0.
 
 ## Tests
 

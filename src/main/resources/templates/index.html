@@ -21,9 +21,11 @@
     <nav class="app-nav" aria-label="Sections">
       <a href="/" aria-current="page">Drafts</a>
       <a href="/feed">For you</a>
+      <a class="header-download" th:href="@{/extension/deskpost-extension-{version}.zip(version=${version})}" th:text="'Download extension ' + ${version}" th:download="'deskpost-extension-' + ${version} + '.zip'">Download extension</a>
     </nav>
     <div class="status-cluster">
       <span class="browser-pill" id="browser-pill" data-state="starting"><i></i><span id="browser-label">Checking Chrome</span></span>
+      <span th:text="'Version ' + ${version}">Version 1.1.0</span>
       <span>Port <span id="port-label">8744</span></span>
     </div>
   </header>
@@ -54,7 +56,13 @@
       </div>
       <div class="extension">
         <h2>Chrome extension</h2>
-        <p>In Chrome, open extensions and load the unpacked extension folder from this project. Paste the local key below into the extension options, open a LinkedIn post, and click Deskpost. Text is read only when you click.</p>
+        <p>Each release has its own number. Download that zip, unzip it, then open chrome://extensions, turn on Developer mode, and choose Load unpacked. Paste the local key below into the extension options, open a LinkedIn post, and click Save this post. Text is read only when you click.</p>
+        <ul class="release-list">
+          <li th:each="release : ${releases}">
+            <a class="btn" th:classappend="${release.version == version} ? 'primary' : ''" th:href="@{/extension/deskpost-extension-{version}.zip(version=${release.version})}" th:text="'Download extension ' + ${release.version}" th:download="'deskpost-extension-' + ${release.version} + '.zip'">Download extension</a>
+            <span class="release-summary" th:text="${release.summary}"></span>
+          </li>
+        </ul>
         <code id="local-key"></code>
         <div class="row spaced">
           <button class="btn" id="copy-key" type="button">Copy key</button>
