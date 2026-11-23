@@ -36,7 +36,7 @@ public class FeedCollector {
   static final String FEED_URL = "https://www.linkedin.com/feed/foryou/";
 
   private static final String CARDS =
-      "div.feed-shared-update-v2, div[data-urn*='urn:li:activity'], div[data-urn*='urn:li:share'], div[data-urn*='urn:li:ugcPost'], div[data-id*='urn:li:activity'], article";
+      "[data-view-name='feed-full-update'], div[componentkey*='FeedType_MAIN_FEED'], div.feed-shared-update-v2, div[data-urn*='urn:li:activity'], div[data-urn*='urn:li:share'], div[data-urn*='urn:li:ugcPost'], div[data-id*='urn:li:activity'], article";
 
   private static final Logger log = LoggerFactory.getLogger(FeedCollector.class);
 
@@ -262,7 +262,7 @@ public class FeedCollector {
 
   private String copiedFromMenu(Page page, Locator post) {
     Locator menu = post.locator(
-        "button[aria-label*='control menu' i], button[aria-label*='Open control menu' i]");
+        "[data-view-name='feed-control-menu'], button[aria-label*='control menu' i], button[aria-label*='Open control menu' i]");
     if (menu.count() == 0) {
       return null;
     }

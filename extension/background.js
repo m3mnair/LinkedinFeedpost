@@ -186,6 +186,19 @@ function waitForLoad(tabId) {
 }
 
 function readVisiblePosts() {
+  function deepQuery(selector, root) {
+    const found = [];
+    const visit = (node) => {
+      if (!node || !node.querySelectorAll) return;
+      node.querySelectorAll(selector).forEach((element) => found.push(element));
+      node.querySelectorAll("*").forEach((element) => {
+        if (element.shadowRoot) visit(element.shadowRoot);
+      });
+    };
+    visit(root || document);
+    return found;
+  }
+
   const path = location.pathname || "";
   const title = document.title || "";
   const login = path.startsWith("/login")
@@ -193,33 +206,114 @@ function readVisiblePosts() {
     || path.startsWith("/checkpoint")
     || path.startsWith("/uas/")
     || /sign in|join linkedin/i.test(title);
-  if (login) return { needsLogin: true, items: [] };
-  const cards = [...document.querySelectorAll(
-    "div.feed-shared-update-v2, div[data-urn*='urn:li:activity'], div[data-urn*='urn:li:share'], div[data-urn*='urn:li:ugcPost'], div[data-id*='urn:li:activity'], article"
-  )];
+  if (login) return { needsLogin: true, items: [], title, url: location.href };
+  const selector = [
+    "[data-view-name='feed-full-update']",
+    "[componentkey*='FeedType_MAIN_FEED']",
+    "div.feed-shared-update-v2",
+    "div[data-urn*='urn:li:activity']",
+    "div[data-urn*='urn:li:share']",
+    "div[data-urn*='urn:li:ugcPost']",
+    "div[data-id*='urn:li:activity']",
+    "article"
+  ].join(", ");
+  let cards = deepQuery(selector).filter((card, index, all) => {
+    return !all.some((other) => other !== card && other.contains(card));
+  });
+  if (cards.length === 0) {
+    cards = deepQuery("[data-view-name='feed-control-menu'], button[aria-label*='control menu' i]").map((menu) => {
+      let node = menu;
+      for (let step = 0; step < 8 && node.parentElement; step++) {
+        node = node.parentElement;
+        if (node.offsetHeight > 160) return node;
+      }
+      return menu.parentElement || menu;
+    }).filter(Boolean);
+  }
   const items = [];
   const seen = new Set();
-  for (const card of cards) {
-    const urn = card.getAttribute("data-urn") || "";
-    const anchor = card.querySelector("a[href*='/feed/update/'], a[href*='/posts/']");
+  cards.forEach((card) => {
+    const html = card.outerHTML || "";
+    const urn = html.match(/urn:li:(?:activity|share|ugcPost):\d{6,}/);
+    const comment = html.match(/urn:li:comment:\((activity|share|ugcPost):(\d{6,})/);
+    const anchor = card.querySelector && card.querySelector("a[href*='/feed/update/'], a[href*='/posts/']");
     let url = anchor && anchor.href ? anchor.href : "";
-    if (!url && urn.startsWith("urn:li:")) {
-      url = "https://www.linkedin.com/feed/update/" + encodeURIComponent(urn) + "/";
+    if (!url && urn) url = "https://www.linkedin.com/feed/update/" + urn[0] + "/";
+    if (!url && comment) url = "https://www.linkedin.com/feed/update/urn:li:" + comment[1] + ":" + comment[2] + "/";
+    if (url && seen.has(url)) return;
+    if (url) seen.add(url);
+    const token = "post-" + items.length;
+    if (card.setAttribute) card.setAttribute("data-deskpost-token", token);
+    items.push({ url, token });
+  });
+  return { needsLogin: false, items, title, url: location.href };
+}
+
+function copyLinkFromCard(token) {
+  const card = document.querySelector('[data-deskpost-token="' + token + '"]');
+  if (!card) return "";
+  const menu = card.querySelector("[data-view-name='feed-control-menu'], button[aria-label*='control menu' i], button[aria-label*='More actions' i]");
+  if (!menu) return "";
+  return new Promise((resolve) => {
+    let copied = "";
+    const clipboard = navigator.clipboard;
+    const original = clipboard && clipboard.writeText;
+    if (clipboard && original) {
+      clipboard.writeText = function (text) {
+        copied = String(text || "");
+        return original.call(clipboard, text);
+      };
     }
-    if (!url || seen.has(url)) continue;
-    seen.add(url);
-    const index = items.length;
-    card.setAttribute("data-deskpost-index", String(index));
-    items.push({ url, index });
+    const onCopy = (event) => {
+      try {
+        const text = event.clipboardData && (event.clipboardData.getData("text/plain") || event.clipboardData.getData("text"));
+        if (text) copied = text;
+      } catch (error) {
+        copied = copied || "";
+      }
+    };
+    document.addEventListener("copy", onCopy, true);
+    const finish = (value) => {
+      document.removeEventListener("copy", onCopy, true);
+      if (clipboard && original) clipboard.writeText = original;
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      resolve(value || copied || "");
+    };
+    menu.click();
+    window.setTimeout(() => {
+      const nodes = document.querySelectorAll("[role='menuitem'], button, a, span");
+      let item = null;
+      for (const node of nodes) {
+        const text = (node.innerText || node.textContent || "").replace(/\s+/g, " ").trim();
+        if (/^copy link( to post)?$/i.test(text)) {
+          item = node;
+          break;
+        }
+      }
+      if (!item) {
+        finish("");
+        return;
+      }
+      item.click();
+      window.setTimeout(() => {
+        const dialog = document.querySelector("div[role='dialog'] input, input[aria-label*='link' i]");
+        finish((dialog && dialog.value) || copied || "");
+      }, 600);
+    }, 400);
+  });
+}
+
+function linkedInPostUrl(raw) {
+  const match = String(raw || "").match(/https:\/\/(?:www\.)?linkedin\.com\/[^\s)"]+/i);
+  if (!match) return "";
+  try {
+    const url = new URL(match[0]);
+    const host = url.hostname.toLowerCase();
+    if (host !== "linkedin.com" && host !== "www.linkedin.com" && !host.endsWith(".linkedin.com")) return "";
+    return url.toString();
+  } catch {
+    return "";
   }
-  if (items.length === 0) {
-    for (const anchor of document.querySelectorAll("a[href*='/feed/update/'], a[href*='/posts/']")) {
-      if (!anchor.href || seen.has(anchor.href)) continue;
-      seen.add(anchor.href);
-      items.push({ url: anchor.href, index: items.length });
-    }
-  }
-  return { needsLogin: false, items };
 }
 
 function focusPost(index) {
@@ -319,21 +413,46 @@ async function captureStep(message) {
     return { ok: false, error: "Could not read the For you tab." };
   }
   const visible = (page.items && page.items.length) || 0;
-  await report(origin, token, "LinkedinFeedpost sees " + visible + " posts on screen. Saved " + stepSaved + ".");
+  const where = (page.title || "LinkedIn") + " " + (page.url || "");
+  await report(origin, token, "LinkedinFeedpost sees " + visible + " posts on screen. Saved " + stepSaved + ". " + where);
   if (page.needsLogin) {
     const detail = "Sign in on the LinkedIn tab in this Chrome. The password stays in Chrome. Then click Start capture.";
     await report(origin, token, detail);
     return { ok: true, done: true, saved: stepSaved, added: 0, detail };
   }
   let added = 0;
+  let copies = 0;
   for (const item of page.items || []) {
     if (stopCapture || stepSaved >= 100 || added >= 4) break;
-    if (!item || !item.url || stepSeen.has(item.url)) continue;
-    stepSeen.add(item.url);
-    if (typeof item.index === "number") {
-      await chrome.scripting.executeScript({ target: { tabId: stepTabId }, func: focusPost, args: [item.index] });
-      await delay(200);
+    if (!item) continue;
+    let postUrl = linkedInPostUrl(item.url);
+    if (!postUrl && item.token) {
+      if (copies >= 3) break;
+      copies += 1;
+      await chrome.tabs.update(stepTabId, { active: true });
+      const copied = await chrome.scripting.executeScript({
+        target: { tabId: stepTabId },
+        world: "MAIN",
+        func: copyLinkFromCard,
+        args: [item.token]
+      });
+      postUrl = linkedInPostUrl(copied && copied[0] && copied[0].result);
+      if (!postUrl) {
+        await report(origin, token, "A post is on screen, and Copy link to post did not return a link.");
+      }
     }
+    if (!postUrl || stepSeen.has(postUrl)) continue;
+    stepSeen.add(postUrl);
+    item.url = postUrl;
+    await chrome.scripting.executeScript({
+      target: { tabId: stepTabId },
+      func: (token) => {
+        const card = document.querySelector(`[data-deskpost-token="${token}"]`);
+        if (card) card.scrollIntoView({ block: "center" });
+      },
+      args: [item.token]
+    });
+    await delay(200);
     let dataUrl = "";
     try {
       dataUrl = await chrome.tabs.captureVisibleTab(stepWindowId, { format: "png" });
