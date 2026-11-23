@@ -207,6 +207,21 @@ function readVisiblePosts() {
     || path.startsWith("/uas/")
     || /sign in|join linkedin/i.test(title);
   if (login) return { needsLogin: true, items: [], title, url: location.href };
+  const storedNode = document.getElementById("deskpost-feed-urls");
+  let stored = [];
+  try {
+    stored = JSON.parse((storedNode && storedNode.textContent) || "[]");
+  } catch (error) {
+    stored = [];
+  }
+  if (Array.isArray(stored) && stored.length) {
+    return {
+      needsLogin: false,
+      items: stored.filter((url) => typeof url === "string" && url.indexOf("linkedin.com/feed/update/") !== -1).map((url) => ({ url, token: "" })),
+      title,
+      url: location.href
+    };
+  }
   const selector = [
     "[data-view-name='feed-full-update']",
     "[componentkey*='FeedType_MAIN_FEED']",
