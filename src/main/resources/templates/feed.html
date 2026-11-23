@@ -15,7 +15,7 @@
     <div class="brand">
       <p class="eyebrow">For you</p>
       <h1>Deskpost</h1>
-      <p class="lede">Choose where Chrome opens. If Chrome is already open, For you opens in a new tab. A new window starts only when Chrome is not running. Server collects the feed on the machine running Deskpost. This browser uses the Chrome you have open, and the extension attaches to that Chrome when you load it there.</p>
+      <p class="lede">Start capture walks For you, snapshots each post, and copies its link into the grid. Open chooses where the tab goes. If Chrome is already open, that tab is added to the current window.</p>
     </div>
     <nav class="app-nav" aria-label="Sections">
       <a href="/">Drafts</a>
@@ -33,18 +33,20 @@
       <div class="pane-head">
         <h2>Copied posts</h2>
         <div class="row open-actions">
+          <button class="btn primary" id="start-capture" type="button">Start capture</button>
           <label class="open-where" for="open-target">Open Chrome in
             <select id="open-target">
               <option value="server">Server</option>
               <option value="client">This browser</option>
             </select>
           </label>
-          <button class="btn primary" id="collect" type="button">Open on server</button>
+          <button class="btn" id="collect" type="button">Open on server</button>
           <button class="btn" id="continue" type="button" hidden>Continue after sign-in</button>
           <button class="btn" id="stop" type="button" hidden>Stop</button>
         </div>
       </div>
-      <p class="hint feed-status" id="open-help">If Chrome is already open on the computer running Deskpost, For you opens in a new tab. A window starts only when Chrome is not running.</p>
+      <p class="hint feed-status" id="capture-help">Start capture snapshots each post, opens the ••• menu, and copies the link. Up to 100 posts.</p>
+      <p class="hint feed-status" id="open-help">If Chrome is already open, Open adds a new tab. A window starts only when Chrome is not running.</p>
       <p class="hint feed-status" id="attach-status">Checking whether the extension is attached to this Chrome.</p>
       <p class="hint feed-status" id="feed-status">Loading the grid.</p>
       <form class="paste-row" id="paste-form">
@@ -67,7 +69,7 @@
           <tbody id="feed-rows"></tbody>
         </table>
       </div>
-      <p class="empty-list" id="feed-empty" hidden>Nothing copied yet. Choose where Chrome opens, then use the button, or paste a link.</p>
+      <p class="empty-list" id="feed-empty" hidden>Nothing copied yet. Click Start capture, or paste a link.</p>
       <div class="row feed-actions">
         <button class="btn danger" id="delete-selected" type="button">Delete</button>
         <button class="btn" id="excel" type="button">Copy to Excel</button>

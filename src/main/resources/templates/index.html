@@ -56,13 +56,8 @@
       </div>
       <div class="extension">
         <h2>Chrome extension</h2>
-        <p>Each release has its own number. Download that zip, unzip it, then open chrome://extensions, turn on Developer mode, and choose Load unpacked in the Chrome you are using. That attaches the extension to this browser. On For you, choose This browser to open LinkedIn there, or Server to open Chrome on the machine running Deskpost. Paste the local key below into the extension options, open a LinkedIn post, and click Save this post. Text is read only when you click.</p>
-        <ul class="release-list">
-          <li th:each="release : ${releases}">
-            <a class="btn" th:classappend="${release.version == version} ? 'primary' : ''" th:href="@{/extension/deskpost-extension-{version}.zip(version=${release.version})}" th:text="'Download extension ' + ${release.version}" th:download="'deskpost-extension-' + ${release.version} + '.zip'">Download extension</a>
-            <span class="release-summary" th:text="${release.summary}"></span>
-          </li>
-        </ul>
+        <p>Download the current extension, unzip it, then open chrome://extensions, turn on Developer mode, and choose Load unpacked in the Chrome you are using. That attaches it to this browser. Paste the local key below into the extension options, open a LinkedIn post, and click Save this post. Text is read only when you click.</p>
+        <a class="btn primary" th:href="@{/extension/deskpost-extension-{version}.zip(version=${version})}" th:text="'Download extension ' + ${version}" th:download="'deskpost-extension-' + ${version} + '.zip'">Download extension</a>
         <code id="local-key"></code>
         <div class="row spaced">
           <button class="btn" id="copy-key" type="button">Copy key</button>

@@ -48,6 +48,11 @@ public class FeedController {
     return collector.collect();
   }
 
+  @PostMapping("/api/feed/open")
+  public FeedStatus open() {
+    return collector.open();
+  }
+
   @PostMapping("/api/feed/stop")
   public FeedStatus stop() {
     return collector.stop();

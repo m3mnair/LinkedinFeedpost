@@ -83,6 +83,13 @@ class FeedApiTest {
         new HttpEntity<>(headers()),
         String.class);
     assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
+
+    ResponseEntity<String> open = http.exchange(
+        "/api/feed/open",
+        HttpMethod.POST,
+        new HttpEntity<>(headers()),
+        String.class);
+    assertEquals(HttpStatus.SERVICE_UNAVAILABLE, open.getStatusCode());
   }
 
   private HttpEntity<Map<String, Object>> json(Map<String, Object> payload) {

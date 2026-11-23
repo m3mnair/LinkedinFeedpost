@@ -119,10 +119,11 @@ function applyTarget() {
   }
   $("collect").textContent = client ? "Open in this browser" : "Open on server";
   $("open-help").textContent = client
-    ? "Opens LinkedIn For you as a new tab in the Chrome you are using. A window is used only when Chrome is not already open."
-    : "If Chrome is already open on the computer running Deskpost, For you opens in a new tab. A window starts only when Chrome is not running.";
+    ? "Open adds a new tab in the Chrome you are using. A window is used only when Chrome is not already open."
+    : "Open adds a new tab on the computer running Deskpost when Chrome is already open.";
   const busy = state.phase === "starting" || state.phase === "collecting";
-  $("collect").disabled = !client && busy;
+  $("start-capture").disabled = busy;
+  $("collect").disabled = busy;
   $("attach-status").textContent = state.attached
     ? "Extension attached to this Chrome."
     : "Extension is not attached. Download it and load it in this Chrome, then reopen the desk here.";
@@ -204,9 +205,18 @@ async function refresh() {
   renderStatus(status);
 }
 
-async function collect() {
+async function startCapture() {
   try {
     renderStatus(await api("/api/feed/collect", { method: "POST" }));
+    banner("Capture started. Each post is snapshotted and its link is copied.", "info");
+  } catch (error) {
+    banner(error.message, "error");
+  }
+}
+
+async function openOnServer() {
+  try {
+    renderStatus(await api("/api/feed/open", { method: "POST" }));
     banner("Opening For you. If Chrome is already open, it uses a new tab.", "info");
   } catch (error) {
     banner(error.message, "error");
@@ -276,11 +286,12 @@ function bind() {
   }
   applyTarget();
   $("open-target").addEventListener("change", applyTarget);
+  $("start-capture").addEventListener("click", startCapture);
   $("collect").addEventListener("click", () => {
     if (targetValue() === "client") openInClient();
-    else collect();
+    else openOnServer();
   });
-  $("continue").addEventListener("click", collect);
+  $("continue").addEventListener("click", startCapture);
   $("stop").addEventListener("click", () => {
     api("/api/feed/stop", { method: "POST" }).then(renderStatus).catch((error) => banner(error.message, "error"));
   });

@@ -56,7 +56,7 @@ public class FeedCollector {
     this.links = links;
     if (enabled) {
       this.phase = "idle";
-      this.detail = "Open For you when you are ready. You sign in yourself in Chrome.";
+      this.detail = "Click Start capture when you are ready. You sign in yourself in Chrome.";
     } else {
       this.phase = "unavailable";
       this.detail = "Collection is off in this run. You can still paste a post link.";
@@ -76,7 +76,7 @@ public class FeedCollector {
     }
     stopRequested = false;
     phase = "starting";
-    detail = "Opening Chrome on the For you feed.";
+    detail = "Starting capture.";
     thread.submit(() -> {
       try {
         run();
@@ -84,6 +84,30 @@ public class FeedCollector {
         phase = "failed";
         detail = "Chrome could not read the For you feed. Sign in if the window is waiting, then try again.";
         log.warn("For you collection stopped: {}", exception.getClass().getSimpleName());
+      } finally {
+        running.set(false);
+      }
+    });
+    return status();
+  }
+
+  public FeedStatus open() {
+    if (!enabled) {
+      throw new RequestProblem(503, "Opening Chrome is turned off in this run.");
+    }
+    if (!running.compareAndSet(false, true)) {
+      return status();
+    }
+    stopRequested = false;
+    phase = "starting";
+    detail = "Opening For you.";
+    thread.submit(() -> {
+      try {
+        openOnly();
+      } catch (RuntimeException exception) {
+        phase = "failed";
+        detail = "Chrome could not open For you.";
+        log.warn("Opening For you stopped: {}", exception.getClass().getSimpleName());
       } finally {
         running.set(false);
       }
@@ -100,14 +124,25 @@ public class FeedCollector {
     return status();
   }
 
-  private void run() {
+  private void openOnly() {
     if (openTabInRunningChrome()) {
       return;
     }
     Page page = openFeed();
     if (FeedSignIn.required(page.url(), page.title())) {
       phase = "needs-login";
-      detail = "Sign in in the Chrome window. Deskpost does not see your password. Then click Continue.";
+      detail = "Sign in in the Chrome tab. Deskpost does not see your password. Then click Start capture.";
+      return;
+    }
+    phase = "idle";
+    detail = "For you is open. Click Start capture to copy posts.";
+  }
+
+  private void run() {
+    Page page = openFeed();
+    if (FeedSignIn.required(page.url(), page.title())) {
+      phase = "needs-login";
+      detail = "Sign in in the Chrome tab. Deskpost does not see your password. Then click Start capture.";
       return;
     }
     phase = "collecting";

@@ -30,19 +30,21 @@ class ExtensionDownloadTest {
   ObjectMapper mapper;
 
   @Test
-  void pagesOfferADownloadButtonForEveryRelease() {
+  void pagesOfferOnlyTheCurrentExtension() {
     ResponseEntity<String> drafts = http.getForEntity("/", String.class);
     assertEquals(HttpStatus.OK, drafts.getStatusCode());
     assertTrue(drafts.getBody().contains("Download extension 1.3.0"));
-    assertTrue(drafts.getBody().contains("Download extension 1.2.0"));
-    assertTrue(drafts.getBody().contains("Download extension 1.0.0"));
+    assertFalse(drafts.getBody().contains("Download extension 1.2.0"));
+    assertFalse(drafts.getBody().contains("Download extension 1.0.0"));
     assertTrue(drafts.getBody().contains("deskpost-extension-1.3.0.zip"));
     assertTrue(drafts.getBody().contains("Version 1.3.0"));
 
     ResponseEntity<String> feed = http.getForEntity("/feed", String.class);
     assertEquals(HttpStatus.OK, feed.getStatusCode());
     assertTrue(feed.getBody().contains("Download extension 1.3.0"));
+    assertFalse(feed.getBody().contains("Download extension 1.2.0"));
     assertTrue(feed.getBody().contains("Version 1.3.0"));
+    assertTrue(feed.getBody().contains("Start capture"));
     assertTrue(feed.getBody().contains("new tab"));
     assertTrue(feed.getBody().contains("Open Chrome in"));
     assertTrue(feed.getBody().contains(">Server</option>"));
@@ -53,10 +55,9 @@ class ExtensionDownloadTest {
   @Test
   void eachReleaseDownloadsAZipStampedWithThatVersion() throws Exception {
     assertZip("1.3.0");
-    assertZip("1.2.0");
-    assertZip("1.1.0");
-    assertZip("1.0.0");
 
+    ResponseEntity<String> older = http.getForEntity("/extension/deskpost-extension-1.2.0.zip", String.class);
+    assertEquals(HttpStatus.NOT_FOUND, older.getStatusCode());
     ResponseEntity<String> missing = http.getForEntity("/extension/deskpost-extension-9.9.9.zip", String.class);
     assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
   }
