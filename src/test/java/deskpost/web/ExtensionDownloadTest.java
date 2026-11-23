@@ -33,17 +33,17 @@ class ExtensionDownloadTest {
   void pagesOfferOnlyTheCurrentExtension() {
     ResponseEntity<String> drafts = http.getForEntity("/", String.class);
     assertEquals(HttpStatus.OK, drafts.getStatusCode());
-    assertTrue(drafts.getBody().contains("Download extension 1.5.0"));
+    assertTrue(drafts.getBody().contains("Download extension 1.6.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.2.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.0.0"));
-    assertTrue(drafts.getBody().contains("deskpost-extension-1.5.0.zip"));
-    assertTrue(drafts.getBody().contains("Version 1.5.0"));
+    assertTrue(drafts.getBody().contains("deskpost-extension-1.6.0.zip"));
+    assertTrue(drafts.getBody().contains("Version 1.6.0"));
 
     ResponseEntity<String> feed = http.getForEntity("/feed", String.class);
     assertEquals(HttpStatus.OK, feed.getStatusCode());
-    assertTrue(feed.getBody().contains("Download extension 1.5.0"));
+    assertTrue(feed.getBody().contains("Download extension 1.6.0"));
     assertFalse(feed.getBody().contains("Download extension 1.2.0"));
-    assertTrue(feed.getBody().contains("Version 1.5.0"));
+    assertTrue(feed.getBody().contains("Version 1.6.0"));
     assertTrue(feed.getBody().contains("Checking whether the extension is connected."));
     assertTrue(feed.getBody().contains("Start capture"));
     assertTrue(feed.getBody().contains("new tab"));
@@ -55,7 +55,7 @@ class ExtensionDownloadTest {
 
   @Test
   void eachReleaseDownloadsAZipStampedWithThatVersion() throws Exception {
-    assertZip("1.5.0");
+    assertZip("1.6.0");
 
     ResponseEntity<String> older = http.getForEntity("/extension/deskpost-extension-1.2.0.zip", String.class);
     assertEquals(HttpStatus.NOT_FOUND, older.getStatusCode());
@@ -99,7 +99,7 @@ class ExtensionDownloadTest {
     assertEquals(version, tree.path("version").asText());
     assertEquals("Deskpost", tree.path("name").asText());
     assertTrue(notes.contains("version " + version));
-    if ("1.5.0".equals(version)) {
+    if ("1.6.0".equals(version)) {
       assertEquals("background.js", tree.path("background").path("service_worker").asText());
       assertTrue(tree.path("externally_connectable").path("matches").toString().contains("http://localhost/*"));
       assertTrue(tree.path("permissions").toString().contains("alarms"));
