@@ -62,6 +62,19 @@ function safePostLink(url) {
   }
 }
 
+function pastedPostLink(raw) {
+  const text = String(raw || "").trim();
+  const direct = safePostLink(text);
+  if (direct) return direct;
+  const match = text.match(/https:\/\/[^\s<>"]+/);
+  if (!match) return null;
+  let found = match[0];
+  while (found.endsWith(".") || found.endsWith(",") || found.endsWith(")")) {
+    found = found.slice(0, -1);
+  }
+  return safePostLink(found);
+}
+
 function checkedIds() {
   return [...document.querySelectorAll(".row-check:checked")].map((box) => Number(box.value));
 }
@@ -298,16 +311,29 @@ async function openOnServer() {
   }
 }
 
-async function paste(event) {
-  event.preventDefault();
+async function addManual(event) {
+  if (event) event.preventDefault();
+  const url = pastedPostLink($("paste-url").value);
+  if (!url) {
+    banner("Paste a copied LinkedIn post link into the field. A row is added only from that paste.", "error");
+    return;
+  }
   try {
-    await api("/api/feed", { method: "POST", json: { postUrl: $("paste-url").value } });
+    await api("/api/feed", { method: "POST", json: { postUrl: url } });
     $("paste-url").value = "";
     await refresh();
-    banner("Link added to the grid.", "info");
+    banner("Pasted link added to the grid.", "info");
   } catch (error) {
     banner(error.message, "error");
   }
+}
+
+function onManualPaste(event) {
+  const text = event.clipboardData ? event.clipboardData.getData("text") : "";
+  if (!text || !text.trim()) return;
+  event.preventDefault();
+  $("paste-url").value = text.trim();
+  addManual();
 }
 
 async function removeSelected() {
@@ -374,7 +400,8 @@ function bind() {
     }
     api("/api/feed/stop", { method: "POST" }).then(renderStatus).catch((error) => banner(error.message, "error"));
   });
-  $("paste-form").addEventListener("submit", paste);
+  $("paste-form").addEventListener("submit", addManual);
+  $("paste-url").addEventListener("paste", onManualPaste);
   $("delete-selected").addEventListener("click", removeSelected);
   $("excel").addEventListener("click", excel);
   $("check-all").addEventListener("change", () => {

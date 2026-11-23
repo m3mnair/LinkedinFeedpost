@@ -45,17 +45,18 @@
           <button class="btn" id="stop" type="button" hidden>Stop</button>
         </div>
       </div>
-      <p class="hint feed-status" id="capture-help">Start capture snapshots each post and stores its link, up to 100. This browser needs the extension loaded in that Chrome. Server opens Deskpost's own Chrome window.</p>
+      <p class="hint feed-status" id="capture-help">Automatic. Start capture adds each post to the grid, up to 100. You do not paste those links. This browser needs the extension loaded in that Chrome. Server opens Deskpost's own Chrome window.</p>
       <p class="hint feed-status" id="open-help">If Chrome is already open, Open adds a new tab. A window starts only when Chrome is not running.</p>
       <p class="connection" id="attach-status" data-connected="no">Checking whether the extension is connected.</p>
       <p class="hint feed-status" id="feed-status">Loading the grid.</p>
       <form class="paste-row" id="paste-form">
         <label class="paste-label">
-          <span>Paste a post link</span>
-          <input id="paste-url" type="url" placeholder="https://www.linkedin.com/posts/… or https://lnkd.in/…" required>
+          <span>Manual. Paste a copied post link</span>
+          <input id="paste-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.linkedin.com/posts/… or https://lnkd.in/…">
         </label>
-        <button class="btn" type="submit">Add to grid</button>
+        <button class="btn" id="add-manual" type="submit">Add to grid</button>
       </form>
+      <p class="hint feed-status" id="manual-help">A row is added from this field only when you paste a copied link. Start capture is the automatic way.</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -69,7 +70,7 @@
           <tbody id="feed-rows"></tbody>
         </table>
       </div>
-      <p class="empty-list" id="feed-empty" hidden>Nothing copied yet. Click Start capture, or paste a link.</p>
+      <p class="empty-list" id="feed-empty" hidden>Nothing copied yet. Start capture adds posts automatically, or paste a copied link.</p>
       <div class="row feed-actions">
         <button class="btn danger" id="delete-selected" type="button">Delete</button>
         <button class="btn" id="excel" type="button">Copy to Excel</button>
