@@ -23,7 +23,7 @@ The first launch may take a moment while Playwright prepares its driver. Snapsho
 - Drop in a PDF export of a post. The text becomes a new draft.
 - Snapshot the feed card with headless Chrome. The image is stored next to the draft.
 - Download the Chrome extension from the desk. The header button is the current release, and the Drafts page lists every release with its own **Download extension** button and version number. Unzip the file, open `chrome://extensions` in the Chrome you are using, turn on Developer mode, and choose **Load unpacked**. That attaches the extension to that browser. Copy the local key from the desk into the extension options, open a LinkedIn post, and click **Save this post**. The extension reads the page only when you click. You can still load the `extension/` folder unpacked when you are working from a checkout of the current release.
-- Open **For you**. The **Open Chrome in** menu chooses the window. **Server** starts Chrome on the machine running Deskpost and walks `https://www.linkedin.com/feed/foryou/`. For each post it snapshots the card, opens the ••• menu, and uses **Copy link to post**. **This browser** opens that same feed in the Chrome you are using. The extension has to be loaded in that Chrome; the page then says it is attached and the extension opens the tab. The grid stores the URL, the date copied, and the snapshot, up to 100 rows. Check one, several, or all, then delete those rows or copy them to Excel. You can also paste a link by hand. Sign in yourself when Chrome asks. The drafting desk stays on the Drafts page.
+- Open **For you**. The **Open Chrome in** menu chooses where the tab goes. If Chrome is already open, For you opens in a new tab. A new window starts only when Chrome is not running. **Server** uses the machine running Deskpost. When that Chrome was started by Deskpost, the new tab is collected: each post is snapshotted, the ••• menu is opened, and **Copy link to post** supplies the URL. When some other Chrome is already open, the tab is added there and a second window is not started. **This browser** opens the tab in the Chrome you are using. The extension has to be loaded in that Chrome; the page then says it is attached and the extension opens the tab in the current window. The grid stores the URL, the date copied, and the snapshot, up to 100 rows. Check one, several, or all, then delete those rows or copy them to Excel. You can also paste a link by hand. Sign in yourself when Chrome asks. The drafting desk stays on the Drafts page.
 
 ## Database
 
@@ -45,7 +45,7 @@ The release number is the `<version>` in `pom.xml`. The desk, the download butto
 2. Raise the version in `pom.xml` and set the same number in `extension/manifest.json`.
 3. Add that release at the top of `src/main/resources/releases.json`.
 
-The app refuses to start when those three numbers disagree. This release is 1.2.0. Earlier releases are 1.1.0 and 1.0.0.
+The app refuses to start when those three numbers disagree. This release is 1.3.0. Earlier releases are 1.2.0, 1.1.0, and 1.0.0.
 
 ## Tests
 

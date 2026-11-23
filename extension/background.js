@@ -23,8 +23,17 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     sendResponse({ ok: false });
     return;
   }
-  chrome.tabs.create({ url: FEED_URL, active: true })
+  openFeedTab()
     .then(() => sendResponse({ ok: true, attached: true }))
     .catch(() => sendResponse({ ok: false }));
   return true;
 });
+
+function openFeedTab() {
+  return chrome.windows.getLastFocused({ windowTypes: ["normal"] }).then((win) => {
+    if (win && typeof win.id === "number") {
+      return chrome.tabs.create({ windowId: win.id, url: FEED_URL, active: true });
+    }
+    return chrome.windows.create({ url: FEED_URL, focused: true, type: "normal" });
+  });
+}

@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Deskpost",
+  "version": "1.2.0",
+  "description": "Attaches to this Chrome. Saves the LinkedIn post you have open, and opens For you in this browser when the desk asks.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs9rBT2zZTixDEQtDITnabnvj/aOar+DLr4EoIIeAYk5kl0XVrp+ipgqq32opgjmnNf0o3cjNraahqAscu5a8cQ4wlQeDWBohqfU/wjgwPn1xLHcpb1rH/f7/m9FhSvJyG0SVRzz/QyOWK1I5V+/zAgJyzZ+u9VTTLeBD+n2X0OUaFnGP0qZ39YNx48MFp9B7vE2vKhz76ZkV4j65IhqAENjWs5KYZVafESuqkTKTwWPKtkiLyKEL0QyGbgoAQ1dcbWsYWwhWBGPOf/MILtQViwshlcBznqWbDbH9mZBdf2JEP6+GUL7xZWJ7tfEIeg+dAIkrZ9ExbUFtWR4lCf/hXwIDAQAB",
+  "permissions": ["activeTab", "storage", "scripting"],
+  "host_permissions": [
+    "https://www.linkedin.com/*",
+    "https://linkedin.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "externally_connectable": {
+    "matches": [
+      "http://127.0.0.1/*",
+      "http://localhost/*"
+    ]
+  },
+  "action": {
+    "default_title": "Save this LinkedIn post to Deskpost",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

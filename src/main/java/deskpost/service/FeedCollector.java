@@ -101,6 +101,9 @@ public class FeedCollector {
   }
 
   private void run() {
+    if (openTabInRunningChrome()) {
+      return;
+    }
     Page page = openFeed();
     if (FeedSignIn.required(page.url(), page.title())) {
       phase = "needs-login";
@@ -230,13 +233,67 @@ public class FeedCollector {
     return "box:" + Math.round(box.x) + ":" + Math.round(box.y);
   }
 
+  private boolean openTabInRunningChrome() {
+    if (controlledOpen()) {
+      return false;
+    }
+    if (!ChromeOpen.running()) {
+      return false;
+    }
+    try {
+      ChromeOpen.openTab(FEED_URL);
+      phase = "idle";
+      detail = "Chrome is already open. For you was opened in a new tab.";
+      return true;
+    } catch (java.io.IOException exception) {
+      log.warn("Could not open a tab in the running Chrome. Starting a window.");
+      return false;
+    }
+  }
+
+  private boolean controlledOpen() {
+    if (context == null) {
+      return false;
+    }
+    try {
+      return context.pages().stream().anyMatch(page -> !page.isClosed());
+    } catch (RuntimeException exception) {
+      context = null;
+      return false;
+    }
+  }
+
   private Page openFeed() {
     ensureBrowser();
-    Page page = context.pages().isEmpty() ? context.newPage() : context.pages().get(0);
+    Page page = tabInOpenChrome();
     page.setDefaultTimeout(8_000);
     page.navigate(FEED_URL, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
     page.waitForTimeout(1_200);
     return page;
+  }
+
+  private Page tabInOpenChrome() {
+    List<Page> open = context.pages().stream().filter(page -> !page.isClosed()).toList();
+    if (open.isEmpty()) {
+      return context.newPage();
+    }
+    if ("needs-login".equals(phase)) {
+      return open.get(open.size() - 1);
+    }
+    if (open.size() == 1 && blank(open.get(0))) {
+      return open.get(0);
+    }
+    detail = "Chrome is already open. Opening For you in a new tab.";
+    return context.newPage();
+  }
+
+  private static boolean blank(Page page) {
+    try {
+      String url = page.url();
+      return url == null || url.isBlank() || "about:blank".equals(url) || "chrome://newtab/".equals(url);
+    } catch (RuntimeException exception) {
+      return false;
+    }
   }
 
   private void ensureBrowser() {

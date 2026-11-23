@@ -1,6 +1,7 @@
 package deskpost.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -32,16 +33,17 @@ class ExtensionDownloadTest {
   void pagesOfferADownloadButtonForEveryRelease() {
     ResponseEntity<String> drafts = http.getForEntity("/", String.class);
     assertEquals(HttpStatus.OK, drafts.getStatusCode());
+    assertTrue(drafts.getBody().contains("Download extension 1.3.0"));
     assertTrue(drafts.getBody().contains("Download extension 1.2.0"));
-    assertTrue(drafts.getBody().contains("Download extension 1.1.0"));
     assertTrue(drafts.getBody().contains("Download extension 1.0.0"));
-    assertTrue(drafts.getBody().contains("deskpost-extension-1.2.0.zip"));
-    assertTrue(drafts.getBody().contains("Version 1.2.0"));
+    assertTrue(drafts.getBody().contains("deskpost-extension-1.3.0.zip"));
+    assertTrue(drafts.getBody().contains("Version 1.3.0"));
 
     ResponseEntity<String> feed = http.getForEntity("/feed", String.class);
     assertEquals(HttpStatus.OK, feed.getStatusCode());
-    assertTrue(feed.getBody().contains("Download extension 1.2.0"));
-    assertTrue(feed.getBody().contains("Version 1.2.0"));
+    assertTrue(feed.getBody().contains("Download extension 1.3.0"));
+    assertTrue(feed.getBody().contains("Version 1.3.0"));
+    assertTrue(feed.getBody().contains("new tab"));
     assertTrue(feed.getBody().contains("Open Chrome in"));
     assertTrue(feed.getBody().contains(">Server</option>"));
     assertTrue(feed.getBody().contains(">This browser</option>"));
@@ -50,6 +52,7 @@ class ExtensionDownloadTest {
 
   @Test
   void eachReleaseDownloadsAZipStampedWithThatVersion() throws Exception {
+    assertZip("1.3.0");
     assertZip("1.2.0");
     assertZip("1.1.0");
     assertZip("1.0.0");
@@ -67,6 +70,7 @@ class ExtensionDownloadTest {
     Set<String> names = new HashSet<>();
     String manifest = null;
     String notes = null;
+    String background = "";
     try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(response.getBody()))) {
       var entry = zip.getNextEntry();
       while (entry != null) {
@@ -78,6 +82,9 @@ class ExtensionDownloadTest {
         if ("INSTALL.txt".equals(entry.getName())) {
           notes = new String(bytes);
         }
+        if ("background.js".equals(entry.getName())) {
+          background = new String(bytes);
+        }
         entry = zip.getNextEntry();
       }
     }
@@ -86,10 +93,13 @@ class ExtensionDownloadTest {
     assertEquals(version, tree.path("version").asText());
     assertEquals("Deskpost", tree.path("name").asText());
     assertTrue(notes.contains("version " + version));
-    if ("1.2.0".equals(version)) {
+    if ("1.3.0".equals(version)) {
       assertEquals("background.js", tree.path("background").path("service_worker").asText());
       assertTrue(tree.path("externally_connectable").path("matches").toString().contains("http://localhost/*"));
       assertEquals("nnpmoebhbdllhjacmlmaccgegbgogafh", extensionId(tree.path("key").asText()));
+      assertTrue(background.contains("chrome.tabs.create"));
+      assertTrue(background.contains("windowId"));
+      assertFalse(background.contains("new-window"));
     }
   }
 

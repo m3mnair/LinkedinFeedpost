@@ -119,8 +119,8 @@ function applyTarget() {
   }
   $("collect").textContent = client ? "Open in this browser" : "Open on server";
   $("open-help").textContent = client
-    ? "Opens LinkedIn For you in the Chrome window you are using."
-    : "Opens Chrome on the computer that is running Deskpost, then collects posts from For you.";
+    ? "Opens LinkedIn For you as a new tab in the Chrome you are using. A window is used only when Chrome is not already open."
+    : "If Chrome is already open on the computer running Deskpost, For you opens in a new tab. A window starts only when Chrome is not running.";
   const busy = state.phase === "starting" || state.phase === "collecting";
   $("collect").disabled = !client && busy;
   $("attach-status").textContent = state.attached
@@ -164,6 +164,14 @@ function pingExtension() {
   }
 }
 
+function openTabHere() {
+  const opened = window.open(FEED_URL, "_blank");
+  if (opened) {
+    opened.opener = null;
+  }
+  return opened;
+}
+
 function openInClient() {
   const runtime = window.chrome && chrome.runtime;
   if (state.attached && runtime && runtime.sendMessage) {
@@ -172,20 +180,20 @@ function openInClient() {
       if (failed || !response || response.ok !== true) {
         state.attached = false;
         applyTarget();
-        const opened = window.open(FEED_URL, "_blank", "noopener,noreferrer");
+        const opened = openTabHere();
         banner(opened
-          ? "The extension did not answer. For you opened in this browser instead."
+          ? "The extension did not answer. For you opened in a new tab in this browser."
           : "This browser blocked the new tab. Allow popups for Deskpost, or reload after the extension is attached.",
           opened ? "info" : "error");
         return;
       }
-      banner("Opened For you in this Chrome. The extension is attached to this browser.", "info");
+      banner("Opened For you in a new tab. The extension is attached to this Chrome.", "info");
     });
     return;
   }
-  const opened = window.open(FEED_URL, "_blank", "noopener,noreferrer");
+  const opened = openTabHere();
   banner(opened
-    ? "For you opened in this browser. Load the extension in this Chrome so it stays attached."
+    ? "For you opened in a new tab in this browser. Load the extension in this Chrome so it stays attached."
     : "This browser blocked the new tab. Allow popups for Deskpost, or load the extension in this Chrome.",
     opened ? "info" : "error");
 }
@@ -199,7 +207,7 @@ async function refresh() {
 async function collect() {
   try {
     renderStatus(await api("/api/feed/collect", { method: "POST" }));
-    banner("Chrome is opening on the server.", "info");
+    banner("Opening For you. If Chrome is already open, it uses a new tab.", "info");
   } catch (error) {
     banner(error.message, "error");
   }
