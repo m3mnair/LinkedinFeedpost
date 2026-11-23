@@ -25,11 +25,7 @@ function deskOrigin(url) {
   }
 }
 
-chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
-  if (!fromThisDesk(sender.url)) {
-    sendResponse({ ok: false });
-    return;
-  }
+function handleDeskMessage(message, sendResponse) {
   if (!message || message.type === "ping") {
     showConnection();
     sendResponse({ ok: true, attached: true });
@@ -56,14 +52,26 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     return true;
   }
   sendResponse({ ok: false, error: "Unknown request." });
+}
+
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  if (!fromThisDesk(sender.url)) {
+    sendResponse({ ok: false });
+    return;
+  }
+  return handleDeskMessage(message, sendResponse);
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (!message || message.type !== "connection") return;
-  showConnection()
-    .then(sendResponse)
-    .catch(() => sendResponse({ connected: false, detail: "Not connected. Start LinkedinFeedpost on this computer." }));
-  return true;
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message && message.type === "connection") {
+    showConnection()
+      .then(sendResponse)
+      .catch(() => sendResponse({ connected: false, detail: "Not connected. Start LinkedinFeedpost on this computer." }));
+    return true;
+  }
+  const tabUrl = sender && sender.tab && sender.tab.url;
+  if (!fromThisDesk(tabUrl)) return;
+  return handleDeskMessage(message, sendResponse);
 });
 
 chrome.runtime.onInstalled.addListener(() => {

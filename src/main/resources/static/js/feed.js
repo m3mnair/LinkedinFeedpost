@@ -9,12 +9,44 @@ const state = {
   rows: [],
   phase: "idle",
   attached: false,
+  attachDetail: "",
   clientCapture: false,
   watching: false,
   detail: "",
   saved: 0,
   limit: 100
 };
+
+const pending = new Map();
+let bridge = false;
+
+function onDeskHost() {
+  return location.hostname === "localhost" || location.hostname === "127.0.0.1";
+}
+
+function attachHelp() {
+  if (!onDeskHost()) {
+    const port = location.port ? ":" + location.port : "";
+    return "Open this desk at http://127.0.0.1" + port + ". The extension attaches on 127.0.0.1 and localhost. This page is " + location.host + ".";
+  }
+  return "The extension is not attached to this page. Download the extension from this page, click Reload on chrome://extensions, then reload this page. The local key you pasted is saved. This page sends its own key.";
+}
+
+window.addEventListener("message", (event) => {
+  if (event.source !== window || !event.data || event.data.source !== "linkedinfeedpost") return;
+  if (event.data.type === "attached") {
+    bridge = true;
+    state.attached = true;
+    state.attachDetail = "";
+    applyTarget();
+    return;
+  }
+  if (event.data.type !== "response") return;
+  const resolve = pending.get(event.data.requestId);
+  if (!resolve) return;
+  pending.delete(event.data.requestId);
+  resolve(event.data.response);
+});
 
 function banner(message, kind) {
   const el = $("banner");
@@ -152,7 +184,7 @@ function applyTarget() {
   attach.dataset.connected = state.attached ? "yes" : "no";
   attach.textContent = state.attached
     ? "Connected. The extension is attached to this Chrome."
-    : "Not connected. Load the LinkedinFeedpost extension in this Chrome, then reopen this page.";
+    : (state.attachDetail || attachHelp());
 }
 
 function renderStatus(status) {
@@ -180,30 +212,61 @@ function showServerStatus() {
 }
 
 function pingExtension() {
+  if (bridge) {
+    state.attached = true;
+    state.attachDetail = "";
+    applyTarget();
+    return;
+  }
   const runtime = window.chrome && chrome.runtime;
-  if (!extensionId || !runtime || !runtime.sendMessage) {
+  if (!onDeskHost() || !extensionId || !runtime || !runtime.sendMessage) {
     state.attached = false;
+    state.attachDetail = attachHelp();
     applyTarget();
     return;
   }
   let settled = false;
-  const finish = (ok) => {
-    if (settled) return;
+  const finish = (ok, detail) => {
+    if (settled || bridge) return;
     settled = true;
     state.attached = ok;
+    state.attachDetail = ok ? "" : (detail || attachHelp());
     applyTarget();
   };
-  const timer = setTimeout(() => finish(false), 800);
+  const timer = setTimeout(() => finish(false, attachHelp()), 800);
   try {
     runtime.sendMessage(extensionId, { type: "ping" }, (response) => {
       clearTimeout(timer);
       const failed = runtime.lastError;
-      finish(!failed && !!response && response.attached === true);
+      const detail = failed && failed.message ? attachHelp() + " " + failed.message : attachHelp();
+      finish(!failed && !!response && response.attached === true, detail);
     });
   } catch {
     clearTimeout(timer);
-    finish(false);
+    finish(false, attachHelp());
   }
+}
+
+function askBridge(message) {
+  return new Promise((resolve) => {
+    const requestId = String(Date.now()) + "-" + Math.random();
+    const timer = setTimeout(() => {
+      pending.delete(requestId);
+      resolve({ ok: false, error: attachHelp() });
+    }, 30000);
+    pending.set(requestId, (response) => {
+      clearTimeout(timer);
+      resolve(response || { ok: false, error: attachHelp() });
+    });
+    window.postMessage({
+      source: "linkedinfeedpost-page",
+      requestId,
+      type: message.type,
+      token: message.token || token,
+      baseUrl: message.baseUrl || location.origin,
+      first: message.first === true
+    }, location.origin);
+  });
 }
 
 function openTabHere() {
@@ -215,12 +278,11 @@ function openTabHere() {
 }
 
 function openInClient() {
-  const runtime = window.chrome && chrome.runtime;
-  if (state.attached && runtime && runtime.sendMessage) {
-    runtime.sendMessage(extensionId, { type: "open-foryou" }, (response) => {
-      const failed = runtime.lastError;
-      if (failed || !response || response.ok !== true) {
+  if (state.attached) {
+    askExtension({ type: "open-foryou" }).then((response) => {
+      if (!response || response.ok !== true) {
         state.attached = false;
+        state.attachDetail = attachHelp();
         applyTarget();
         const opened = openTabHere();
         banner(opened
@@ -280,9 +342,8 @@ async function captureOnServer() {
 }
 
 async function captureInThisBrowser() {
-  const runtime = window.chrome && chrome.runtime;
-  if (!state.attached || !runtime || !runtime.sendMessage) {
-    const message = "Not connected. Load the LinkedinFeedpost extension in this Chrome, then click Start capture again.";
+  if (!state.attached) {
+    const message = attachHelp();
     await note(message);
     banner(message, "error");
     return;
@@ -319,21 +380,23 @@ async function captureInThisBrowser() {
 }
 
 function askExtension(message) {
+  if (bridge) return askBridge(message);
   const runtime = window.chrome && chrome.runtime;
+  if (!runtime || !runtime.sendMessage) {
+    return Promise.resolve({ ok: false, error: attachHelp() });
+  }
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      resolve({ ok: false, error: "The extension did not answer. On chrome://extensions, click Reload on LinkedinFeedpost." });
-    }, 30000);
+    const timer = setTimeout(() => resolve({ ok: false, error: attachHelp() }), 30000);
     try {
       runtime.sendMessage(extensionId, message, (response) => {
         clearTimeout(timer);
         const failed = runtime.lastError;
-        if (failed) resolve({ ok: false, error: failed.message || "The extension did not answer." });
-        else resolve(response || { ok: false, error: "The extension did not answer." });
+        if (failed) resolve({ ok: false, error: failed.message || attachHelp() });
+        else resolve(response || { ok: false, error: attachHelp() });
       });
     } catch {
       clearTimeout(timer);
-      resolve({ ok: false, error: "The extension could not capture." });
+      resolve({ ok: false, error: attachHelp() });
     }
   });
 }
@@ -438,8 +501,9 @@ function bind() {
   });
   $("continue").addEventListener("click", captureOnServer);
   $("stop").addEventListener("click", () => {
-    if (state.clientCapture && window.chrome && chrome.runtime && chrome.runtime.sendMessage) {
-      chrome.runtime.sendMessage(extensionId, { type: "stop-capture" }, () => {});
+    if (state.clientCapture && (bridge || (window.chrome && chrome.runtime && chrome.runtime.sendMessage))) {
+      askExtension({ type: "stop-capture" }).catch(() => {});
+      state.clientCapture = false;
       return;
     }
     api("/api/feed/stop", { method: "POST" }).then(renderStatus).catch((error) => banner(error.message, "error"));
@@ -461,6 +525,7 @@ refresh().catch((error) => banner(error.message, "error"));
 refreshLog();
 setInterval(() => {
   refreshLog();
+  pingExtension();
   const watch = state.watching
     || state.phase === "starting"
     || state.phase === "collecting"

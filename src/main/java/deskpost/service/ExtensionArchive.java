@@ -80,8 +80,8 @@ public class ExtensionArchive {
         2. In Chrome, open chrome://extensions
         3. Turn on Developer mode.
         4. Click Load unpacked and choose this folder.
-        5. On the LinkedinFeedpost page, copy the local key into the extension options.
-        6. Open a LinkedIn post and click Save this post.
+        5. Open the desk at http://127.0.0.1:8744 and reload that page.
+        6. The local key in the extension options is for the icon. The desk page sends its own key.
 
         Chrome lists this extension as version %s.
         """.formatted(version, version);
