@@ -2,7 +2,8 @@ function allowedBase(raw) {
   try {
     const url = new URL(raw);
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost") return null;
+    const host = url.hostname.toLowerCase();
+    if (host === "linkedin.com" || host === "www.linkedin.com" || host.endsWith(".linkedin.com")) return null;
     return url.origin;
   } catch {
     return null;
@@ -39,7 +40,7 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   const origin = allowedBase(baseUrl.value.trim());
   if (!origin) {
-    message.textContent = "Use http://127.0.0.1:8744 or another loopback address.";
+    message.textContent = "Use the desk address from the browser, including the port.";
     return;
   }
   chrome.storage.local.set({ baseUrl: origin, token: token.value.trim() }).then(() => {

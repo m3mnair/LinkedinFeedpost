@@ -10,7 +10,9 @@ function fromThisDesk(url) {
   try {
     const parsed = new URL(url || "");
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
-    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    const host = parsed.hostname.toLowerCase();
+    if (host === "linkedin.com" || host === "www.linkedin.com" || host.endsWith(".linkedin.com")) return false;
+    return true;
   } catch {
     return false;
   }
@@ -71,6 +73,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   const tabUrl = sender && sender.tab && sender.tab.url;
   if (!fromThisDesk(tabUrl)) return;
+  if (message && message.baseUrl && deskOrigin(message.baseUrl) !== deskOrigin(tabUrl)) {
+    sendResponse({ ok: false, error: "The desk address does not match this page." });
+    return;
+  }
   return handleDeskMessage(message, sendResponse);
 });
 
@@ -95,7 +101,8 @@ function allowedBase(raw) {
   try {
     const url = new URL(raw || "http://127.0.0.1:8744");
     if (url.protocol !== "http:" && url.protocol !== "https:") return "";
-    if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost") return "";
+    const host = url.hostname.toLowerCase();
+    if (host === "linkedin.com" || host === "www.linkedin.com" || host.endsWith(".linkedin.com")) return "";
     return url.origin;
   } catch {
     return "";

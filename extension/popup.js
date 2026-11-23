@@ -3,7 +3,8 @@ function allowedBase(raw) {
     const url = new URL(raw || "http://127.0.0.1:8744");
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
     const host = url.hostname;
-    if (host !== "127.0.0.1" && host !== "localhost") return null;
+    const name = host.toLowerCase();
+    if (name === "linkedin.com" || name === "www.linkedin.com" || name.endsWith(".linkedin.com")) return null;
     return url.origin;
   } catch {
     return null;

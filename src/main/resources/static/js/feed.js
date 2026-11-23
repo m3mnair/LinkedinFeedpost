@@ -20,16 +20,8 @@ const state = {
 const pending = new Map();
 let bridge = false;
 
-function onDeskHost() {
-  return location.hostname === "localhost" || location.hostname === "127.0.0.1";
-}
-
 function attachHelp() {
-  if (!onDeskHost()) {
-    const port = location.port ? ":" + location.port : "";
-    return "Open this desk at http://127.0.0.1" + port + ". The extension attaches on 127.0.0.1 and localhost. This page is " + location.host + ".";
-  }
-  return "The extension is not attached to this page. Download the extension from this page, click Reload on chrome://extensions, then reload this page. The local key you pasted is saved. This page sends its own key.";
+  return "The extension is not attached to this page. Download the extension from this page, click Reload on chrome://extensions, then reload this page. It attaches at " + location.host + ".";
 }
 
 window.addEventListener("message", (event) => {
@@ -219,7 +211,7 @@ function pingExtension() {
     return;
   }
   const runtime = window.chrome && chrome.runtime;
-  if (!onDeskHost() || !extensionId || !runtime || !runtime.sendMessage) {
+  if (!extensionId || !runtime || !runtime.sendMessage) {
     state.attached = false;
     state.attachDetail = attachHelp();
     applyTarget();
