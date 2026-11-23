@@ -22,6 +22,17 @@ public class PageController {
 
   @GetMapping("/")
   public String index(HttpServletRequest request, HttpServletResponse response, Model model) {
+    remember(request, response, model);
+    return "index";
+  }
+
+  @GetMapping({"/feed", "/feed/"})
+  public String feed(HttpServletRequest request, HttpServletResponse response, Model model) {
+    remember(request, response, model);
+    return "feed";
+  }
+
+  private void remember(HttpServletRequest request, HttpServletResponse response, Model model) {
     model.addAttribute("token", tokens.token());
     ResponseCookie cookie = ResponseCookie.from(TokenAuthFilter.COOKIE, tokens.token())
         .httpOnly(true)
@@ -31,6 +42,5 @@ public class PageController {
         .secure(request.isSecure())
         .build();
     response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-    return "index";
   }
 }

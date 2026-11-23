@@ -5,6 +5,7 @@ import deskpost.web.dto.Records.ErrorView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -32,6 +33,11 @@ public class ApiExceptionHandler {
   @ExceptionHandler(MaxUploadSizeExceededException.class)
   public ResponseEntity<ErrorView> tooLarge(MaxUploadSizeExceededException exception) {
     return ResponseEntity.status(413).body(new ErrorView("PDF must be 8 MB or smaller."));
+  }
+
+  @ExceptionHandler(NoResourceFoundException.class)
+  public ResponseEntity<ErrorView> missing(NoResourceFoundException exception) {
+    return ResponseEntity.status(404).body(new ErrorView("Not found."));
   }
 
   @ExceptionHandler(Exception.class)

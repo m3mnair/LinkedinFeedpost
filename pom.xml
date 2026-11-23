@@ -15,7 +15,7 @@
   <artifactId>deskpost</artifactId>
   <version>1.0.0</version>
   <name>Deskpost</name>
-  <description>Local drafting desk for LinkedIn posts, with a database, PDF import, and headless Chrome snapshots.</description>
+  <description>Local drafting desk and For you link grid for LinkedIn posts, stored in SQLite.</description>
 
   <properties>
     <java.version>21</java.version>
@@ -42,9 +42,13 @@
       <artifactId>spring-boot-starter-validation</artifactId>
     </dependency>
     <dependency>
-      <groupId>com.h2database</groupId>
-      <artifactId>h2</artifactId>
-      <scope>runtime</scope>
+      <groupId>org.xerial</groupId>
+      <artifactId>sqlite-jdbc</artifactId>
+      <version>3.49.1.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-community-dialects</artifactId>
     </dependency>
     <dependency>
       <groupId>org.postgresql</groupId>

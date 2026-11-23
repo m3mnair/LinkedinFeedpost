@@ -1,8 +1,10 @@
 package deskpost.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 
 public final class Records {
 
@@ -65,4 +67,18 @@ public final class Records {
   public record HealthView(String status, String browser, String detail, int port) {}
 
   public record ErrorView(String error) {}
+
+  public record FeedWrite(
+      @NotBlank(message = "Paste a LinkedIn post link.")
+      @Size(max = 800, message = "That URL is too long.")
+      String postUrl) {}
+
+  public record FeedView(long id, String postUrl, Instant copiedAt, boolean snapshotReady) {}
+
+  public record FeedStatus(String phase, String detail, int saved, int limit) {}
+
+  public record IdList(
+      @NotEmpty(message = "Check one or more rows.")
+      @Size(max = 100, message = "Select at most 100 rows.")
+      List<Long> ids) {}
 }

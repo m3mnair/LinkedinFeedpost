@@ -1,0 +1,98 @@
+package deskpost.web;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import deskpost.web.dto.Records.FeedView;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.ActiveProfiles;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+class FeedApiTest {
+
+  @Autowired
+  TestRestTemplate http;
+
+  @Test
+  void gridStoresAPastedLinkAndExportsCheckedRows() {
+    ResponseEntity<String> rejected = http.exchange(
+        "/api/feed",
+        HttpMethod.POST,
+        json(Map.of("postUrl", "https://example.com/post")),
+        String.class);
+    assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
+
+    ResponseEntity<FeedView> created = http.exchange(
+        "/api/feed",
+        HttpMethod.POST,
+        json(Map.of("postUrl", "Copied from the menu https://lnkd.in/p/eZVfv4aH")),
+        FeedView.class);
+    assertEquals(HttpStatus.CREATED, created.getStatusCode());
+    assertEquals("https://lnkd.in/p/eZVfv4aH", created.getBody().postUrl());
+
+    ResponseEntity<String> duplicate = http.exchange(
+        "/api/feed",
+        HttpMethod.POST,
+        json(Map.of("postUrl", "https://lnkd.in/p/eZVfv4aH")),
+        String.class);
+    assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode());
+
+    ResponseEntity<String> csv = http.exchange(
+        "/api/feed/export.csv?id=" + created.getBody().id(),
+        HttpMethod.GET,
+        new HttpEntity<>(headers()),
+        String.class);
+    assertEquals(HttpStatus.OK, csv.getStatusCode());
+    assertTrue(csv.getBody().contains("URL Post"));
+    assertTrue(csv.getBody().contains("https://lnkd.in/p/eZVfv4aH"));
+
+    ResponseEntity<Void> deleted = http.exchange(
+        "/api/feed/delete",
+        HttpMethod.POST,
+        json(Map.of("ids", List.of(created.getBody().id()))),
+        Void.class);
+    assertEquals(HttpStatus.NO_CONTENT, deleted.getStatusCode());
+
+    ResponseEntity<List<FeedView>> remaining = http.exchange(
+        "/api/feed",
+        HttpMethod.GET,
+        new HttpEntity<>(headers()),
+        new ParameterizedTypeReference<>() {});
+    assertEquals(HttpStatus.OK, remaining.getStatusCode());
+    assertTrue(remaining.getBody().stream().noneMatch(row -> row.id() == created.getBody().id()));
+  }
+
+  @Test
+  void collectionStaysOffWhenTheBrowserIsDisabled() {
+    ResponseEntity<String> response = http.exchange(
+        "/api/feed/collect",
+        HttpMethod.POST,
+        new HttpEntity<>(headers()),
+        String.class);
+    assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
+  }
+
+  private HttpEntity<Map<String, Object>> json(Map<String, Object> payload) {
+    return new HttpEntity<>(payload, headers());
+  }
+
+  private HttpHeaders headers() {
+    HttpHeaders headers = new HttpHeaders();
+    headers.set("X-Deskpost-Token", "test-token-value-123");
+    headers.setContentType(MediaType.APPLICATION_JSON);
+    return headers;
+  }
+}

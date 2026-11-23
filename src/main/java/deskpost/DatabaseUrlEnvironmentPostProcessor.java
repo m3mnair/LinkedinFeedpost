@@ -31,6 +31,7 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
     Map<String, Object> map = new HashMap<>();
     map.put("spring.datasource.url", spec.jdbcUrl());
     map.put("spring.datasource.driver-class-name", "org.postgresql.Driver");
+    map.put("spring.jpa.database-platform", "org.hibernate.dialect.PostgreSQLDialect");
     if (spec.username() != null) {
       map.put("spring.datasource.username", spec.username());
       map.put("spring.datasource.password", spec.password() == null ? "" : spec.password());

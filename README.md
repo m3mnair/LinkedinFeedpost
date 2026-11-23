@@ -1,8 +1,8 @@
 # Deskpost
 
-Deskpost is a local drafting desk for LinkedIn posts. It is a Java 21 / Maven application with a browser UI on port **8744**, a database, PDF import, headless Chrome snapshots through Playwright, and a Chrome extension that saves a post you already have open.
+Deskpost is a local desk for LinkedIn posts. It is a Java 21 / Maven application with a browser UI on port **8744**, a SQLite database, PDF import, headless Chrome snapshots through Playwright, a For you link grid, and a Chrome extension that saves a post you already have open.
 
-Deskpost does not sign in to LinkedIn and does not publish for you. You copy the finished text and post it yourself.
+Deskpost does not store your LinkedIn password and does not publish, follow, or message anyone. You copy a finished draft and post it yourself.
 
 ## Run
 
@@ -23,10 +23,11 @@ The first launch may take a moment while Playwright prepares its driver. Snapsho
 - Drop in a PDF export of a post. The text becomes a new draft.
 - Snapshot the feed card with headless Chrome. The image is stored next to the draft.
 - Load `extension/` in Chrome as an unpacked extension (`chrome://extensions`). Copy the local key from the desk into the extension options, open a LinkedIn post, and click **Save this post**. The extension reads the page only when you click.
+- Open **For you**. Collect walks `https://www.linkedin.com/feed/foryou/` in a Chrome window on your computer. For each post it snapshots the card, opens the ••• menu, and uses **Copy link to post**. The grid stores the URL, the date copied, and the snapshot, up to 100 rows. Check one, several, or all, then delete those rows or copy them to Excel. You can also paste a link by hand. Sign in yourself when Chrome asks. The drafting desk stays on the Drafts page.
 
 ## Database
 
-Drafts are stored in an H2 file database at `data/deskpost`. The local key for the API and the extension is created at `data/local-token` unless you set `DESKPOST_TOKEN`.
+Drafts and copied post links are stored in SQLite at `data/deskpost.sqlite`. Snapshots are files under `data/`. The local key for the API and the extension is created at `data/local-token` unless you set `DESKPOST_TOKEN`.
 
 To use Postgres instead, set `DATABASE_URL` to a `postgres://` or `postgresql://` URL before starting. The value is not printed.
 
@@ -34,7 +35,7 @@ To use Postgres instead, set `DATABASE_URL` to a `postgres://` or `postgresql://
 DATABASE_URL=postgresql://desk:secret@localhost:5432/deskpost mvn spring-boot:run
 ```
 
-Tests ignore `DATABASE_URL` so they stay on an in-memory database.
+Tests ignore `DATABASE_URL` and use their own SQLite file.
 
 ## Tests
 
