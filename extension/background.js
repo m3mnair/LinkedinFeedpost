@@ -1,6 +1,10 @@
 const FEED_URL = "https://www.linkedin.com/feed/foryou/";
 
 let stopCapture = false;
+let stepTabId = null;
+let stepWindowId = null;
+let stepSeen = new Set();
+let stepSaved = 0;
 
 function fromThisDesk(url) {
   try {
@@ -42,9 +46,11 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
       .catch(() => sendResponse({ ok: false }));
     return true;
   }
-  if (message.type === "start-capture") {
-    stopCapture = false;
-    captureInThisChrome(message)
+  if (message.type === "start-capture" || message.type === "capture-step") {
+    const first = message.type === "start-capture" || message.first === true;
+    if (message.type === "start-capture") stopCapture = false;
+    const run = message.type === "start-capture" ? runCapture(message) : captureStep(Object.assign({}, message, { first }));
+    run
       .then((result) => sendResponse(result))
       .catch(() => sendResponse({ ok: false, error: "Capture could not read the For you tab. Sign in if LinkedIn asks, then try again." }));
     return true;
@@ -174,7 +180,7 @@ function readVisiblePosts() {
     || /sign in|join linkedin/i.test(title);
   if (login) return { needsLogin: true, items: [] };
   const cards = [...document.querySelectorAll(
-    "div.feed-shared-update-v2, div[data-urn^='urn:li:activity'], div[data-urn^='urn:li:share'], div[data-urn^='urn:li:ugcPost'], article"
+    "div.feed-shared-update-v2, div[data-urn*='urn:li:activity'], div[data-urn*='urn:li:share'], div[data-urn*='urn:li:ugcPost'], div[data-id*='urn:li:activity'], article"
   )];
   const items = [];
   const seen = new Set();
@@ -190,6 +196,13 @@ function readVisiblePosts() {
     const index = items.length;
     card.setAttribute("data-deskpost-index", String(index));
     items.push({ url, index });
+  }
+  if (items.length === 0) {
+    for (const anchor of document.querySelectorAll("a[href*='/feed/update/'], a[href*='/posts/']")) {
+      if (!anchor.href || seen.has(anchor.href)) continue;
+      seen.add(anchor.href);
+      items.push({ url: anchor.href, index: items.length });
+    }
   }
   return { needsLogin: false, items };
 }
@@ -239,76 +252,126 @@ async function report(origin, token, message) {
   }
 }
 
-async function captureInThisChrome(message) {
+function captureArgs(message) {
   const origin = deskOrigin(message && message.baseUrl);
   const token = message && typeof message.token === "string" ? message.token.trim() : "";
   if (!origin || token.length < 8 || token.length > 200) {
+    return null;
+  }
+  return { origin, token };
+}
+
+async function captureStep(message) {
+  const args = captureArgs(message);
+  if (!args) {
     return { ok: false, error: "LinkedinFeedpost did not send a local key. Reload this page and try again." };
   }
-  await report(origin, token, "LinkedinFeedpost received Start capture in this Chrome.");
-  const tab = await openFeedTab();
-  const tabId = tab && tab.id;
-  const windowId = tab && tab.windowId;
-  if (!tabId) {
-    await report(origin, token, "LinkedinFeedpost could not open a For you tab.");
-    return { ok: false, error: "Could not open For you in this Chrome." };
-  }
-  await report(origin, token, "LinkedinFeedpost opened For you in a tab and is waiting for it to load.");
-  await waitForLoad(tabId);
-  await delay(1500);
-  const seen = new Set();
-  let saved = 0;
-  let empty = 0;
-  while (saved < 100 && empty < 4 && !stopCapture) {
-    const read = await chrome.scripting.executeScript({ target: { tabId }, func: readVisiblePosts });
-    const page = read && read[0] && read[0].result;
-    if (!page) {
-      await report(origin, token, "LinkedinFeedpost could not read the For you tab.");
-      break;
+  const { origin, token } = args;
+  if (message && message.first) {
+    stepSeen = new Set();
+    stepSaved = 0;
+    stopCapture = false;
+    await report(origin, token, "LinkedinFeedpost received Start capture in this Chrome.");
+    const tab = await openFeedTab();
+    stepTabId = tab && tab.id;
+    stepWindowId = tab && tab.windowId;
+    if (!stepTabId) {
+      await report(origin, token, "LinkedinFeedpost could not open a For you tab.");
+      return { ok: false, error: "Could not open For you in this Chrome." };
     }
-    await report(origin, token, "LinkedinFeedpost sees " + ((page.items && page.items.length) || 0) + " posts on screen. Saved " + saved + ".");
-    if (page.needsLogin) {
-      const detail = "Sign in on the LinkedIn tab in this Chrome. The password stays in Chrome. Then click Start capture.";
+    await report(origin, token, "LinkedinFeedpost opened For you in a tab and is waiting for it to load.");
+    await waitForLoad(stepTabId);
+    await delay(2000);
+  }
+  if (!stepTabId) {
+    return { ok: false, error: "Click Start capture again. The For you tab is not open." };
+  }
+  if (stopCapture) {
+    const detail = `Stopped at ${stepSaved} copied posts.`;
+    await report(origin, token, detail);
+    return { ok: true, done: true, saved: stepSaved, added: 0, detail };
+  }
+  let page = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const read = await chrome.scripting.executeScript({ target: { tabId: stepTabId }, func: readVisiblePosts });
+    page = read && read[0] && read[0].result;
+    if (!page) break;
+    if (page.needsLogin || (page.items && page.items.length)) break;
+    await delay(1000);
+  }
+  if (!page) {
+    await report(origin, token, "LinkedinFeedpost could not read the For you tab.");
+    return { ok: false, error: "Could not read the For you tab." };
+  }
+  const visible = (page.items && page.items.length) || 0;
+  await report(origin, token, "LinkedinFeedpost sees " + visible + " posts on screen. Saved " + stepSaved + ".");
+  if (page.needsLogin) {
+    const detail = "Sign in on the LinkedIn tab in this Chrome. The password stays in Chrome. Then click Start capture.";
+    await report(origin, token, detail);
+    return { ok: true, done: true, saved: stepSaved, added: 0, detail };
+  }
+  let added = 0;
+  for (const item of page.items || []) {
+    if (stopCapture || stepSaved >= 100 || added >= 4) break;
+    if (!item || !item.url || stepSeen.has(item.url)) continue;
+    stepSeen.add(item.url);
+    if (typeof item.index === "number") {
+      await chrome.scripting.executeScript({ target: { tabId: stepTabId }, func: focusPost, args: [item.index] });
+      await delay(200);
+    }
+    let dataUrl = "";
+    try {
+      dataUrl = await chrome.tabs.captureVisibleTab(stepWindowId, { format: "png" });
+    } catch {
+      dataUrl = "";
+    }
+    let outcome = await savePost(origin, token, item.url, dataUrl);
+    if (outcome === "skip" && dataUrl) outcome = await savePost(origin, token, item.url, "");
+    if (outcome === "full") {
+      const detail = `Copied ${stepSaved} posts. The grid stops at 100.`;
       await report(origin, token, detail);
-      return { ok: true, saved, detail };
+      return { ok: true, done: true, saved: stepSaved, added, detail };
     }
-    let added = 0;
-    for (const item of page.items || []) {
-      if (stopCapture || saved >= 100) break;
-      if (!item || !item.url || seen.has(item.url)) continue;
-      seen.add(item.url);
-      await chrome.scripting.executeScript({ target: { tabId }, func: focusPost, args: [item.index] });
-      await delay(250);
-      let dataUrl = "";
-      try {
-        dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: "png" });
-      } catch {
-        dataUrl = "";
-      }
-      let outcome = await savePost(origin, token, item.url, dataUrl);
-      if (outcome === "skip" && dataUrl) outcome = await savePost(origin, token, item.url, "");
-      if (outcome === "full") {
-        return { ok: true, saved, detail: `Copied ${saved} posts. The grid stops at 100.` };
-      }
-      if (outcome === "saved") {
-        saved += 1;
-        added += 1;
-        await report(origin, token, "Saved " + item.url);
-      }
+    if (outcome === "saved") {
+      stepSaved += 1;
+      added += 1;
+      await report(origin, token, "Saved " + item.url);
     }
-    if (added === 0) empty += 1;
-    else empty = 0;
-    await chrome.scripting.executeScript({
-      target: { tabId },
-      func: () => window.scrollBy(0, Math.max(900, window.innerHeight))
-    });
-    await delay(900);
   }
+  if (stepSaved >= 100) {
+    const detail = `Copied ${stepSaved} posts. The grid stops at 100.`;
+    await report(origin, token, detail);
+    return { ok: true, done: true, saved: stepSaved, added, detail };
+  }
+  await chrome.scripting.executeScript({
+    target: { tabId: stepTabId },
+    func: () => window.scrollBy(0, Math.max(900, window.innerHeight))
+  });
+  return {
+    ok: true,
+    done: false,
+    saved: stepSaved,
+    added,
+    detail: `Saved ${stepSaved}. Looking for the next posts.`
+  };
+}
+
+async function runCapture(message) {
+  let empty = 0;
+  let last = null;
+  for (let step = 0; step < 40 && empty < 6 && !stopCapture; step++) {
+    last = await captureStep(Object.assign({}, message, { first: step === 0 }));
+    if (!last || last.ok !== true || last.done) return last;
+    if (!last.added) empty += 1;
+    else empty = 0;
+  }
+  const saved = last && last.saved ? last.saved : 0;
   const detail = stopCapture
     ? `Stopped at ${saved} copied posts.`
     : saved
       ? `Copied ${saved} posts from this Chrome.`
       : "No posts were copied. Stay signed in on For you in this Chrome and try again.";
-  await report(origin, token, detail);
-  return { ok: true, saved, detail };
+  const args = captureArgs(message);
+  if (args) await report(args.origin, args.token, detail);
+  return { ok: true, done: true, saved, added: 0, detail };
 }

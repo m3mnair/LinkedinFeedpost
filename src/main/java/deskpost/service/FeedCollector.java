@@ -35,6 +35,9 @@ public class FeedCollector {
 
   static final String FEED_URL = "https://www.linkedin.com/feed/foryou/";
 
+  private static final String CARDS =
+      "div.feed-shared-update-v2, div[data-urn*='urn:li:activity'], div[data-urn*='urn:li:share'], div[data-urn*='urn:li:ugcPost'], div[data-id*='urn:li:activity'], article";
+
   private static final Logger log = LoggerFactory.getLogger(FeedCollector.class);
 
   private final boolean enabled;
@@ -159,11 +162,18 @@ public class FeedCollector {
     phase = "collecting";
     int saved = links.count();
     note("Reading posts. " + saved + " already in the grid.");
+    for (int attempt = 0; attempt < 8; attempt++) {
+      int waiting = page.locator(CARDS).count();
+      if (waiting > 0) {
+        break;
+      }
+      note("Waiting for For you to show posts. Cards on screen: 0.");
+      page.waitForTimeout(1_500);
+    }
     Set<String> seen = new HashSet<>();
     int staleScrolls = 0;
     while (saved < FeedLinkService.LIMIT && staleScrolls < 4 && !stopRequested) {
-      Locator posts = page.locator(
-          "div.feed-shared-update-v2, div[data-urn^='urn:li:activity'], div[data-urn^='urn:li:share'], div[data-urn^='urn:li:ugcPost']");
+      Locator posts = page.locator(CARDS);
       int count = posts.count();
       if (count == 0) {
         posts = page.locator("article");
@@ -238,11 +248,16 @@ public class FeedCollector {
   }
 
   private String copyLink(Page page, Locator post) {
-    String copied = copiedFromMenu(page, post);
-    if (copied != null) {
-      return copied;
+    String direct = permalink(post);
+    if (direct != null) {
+      return direct;
     }
-    return permalink(post);
+    try {
+      return copiedFromMenu(page, post);
+    } catch (RuntimeException exception) {
+      dismiss(page);
+      return null;
+    }
   }
 
   private String copiedFromMenu(Page page, Locator post) {

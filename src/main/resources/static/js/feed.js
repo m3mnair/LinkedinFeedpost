@@ -287,36 +287,51 @@ async function captureInThisBrowser() {
   applyTarget();
   $("feed-status").textContent = "Capturing posts in this Chrome.";
   banner("Capturing posts in this Chrome. A new For you tab opens, and the grid fills as each link is copied.", "info");
-  const poll = setInterval(() => {
-    refresh().catch(() => {});
-  }, 1500);
-  const giveUp = setTimeout(() => {
-    clearInterval(poll);
-    if (!state.clientCapture) return;
-    state.clientCapture = false;
-    banner("Capture stopped answering. Reload the extension in this Chrome if the grid stopped filling.", "error");
-    refresh().catch(() => {});
-  }, 480000);
+  let empty = 0;
+  let saved = 0;
   try {
-    runtime.sendMessage(extensionId, { type: "start-capture", token, baseUrl: location.origin }, (response) => {
-      clearInterval(poll);
-      clearTimeout(giveUp);
-      state.clientCapture = false;
-      const failed = runtime.lastError;
-      if (failed || !response || response.ok !== true) {
-        banner((response && response.error) || "The extension could not capture. Reload it in this Chrome and try again.", "error");
-      } else {
-        banner(response.detail || "Capture finished.", response.saved ? "info" : "error");
+    for (let step = 0; step < 40 && empty < 6 && state.clientCapture; step++) {
+      const response = await askExtension({
+        type: "capture-step",
+        token,
+        baseUrl: location.origin,
+        first: step === 0
+      });
+      if (!response || response.ok !== true) {
+        banner((response && response.error) || "The extension could not capture. On chrome://extensions, click Reload on LinkedinFeedpost.", "error");
+        break;
       }
-      refresh().catch((error) => banner(error.message, "error"));
-    });
-  } catch {
-    clearInterval(poll);
-    clearTimeout(giveUp);
+      saved = response.saved || saved;
+      banner(response.detail || `Saved ${saved}.`, response.done && !saved ? "error" : "info");
+      await refresh().catch(() => {});
+      if (response.done) break;
+      if (!response.added) empty += 1;
+      else empty = 0;
+    }
+  } finally {
     state.clientCapture = false;
-    banner("The extension could not capture. Reload it in this Chrome and try again.", "error");
-    applyTarget();
+    await refresh().catch(() => {});
   }
+}
+
+function askExtension(message) {
+  const runtime = window.chrome && chrome.runtime;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      resolve({ ok: false, error: "The extension did not answer. On chrome://extensions, click Reload on LinkedinFeedpost." });
+    }, 30000);
+    try {
+      runtime.sendMessage(extensionId, message, (response) => {
+        clearTimeout(timer);
+        const failed = runtime.lastError;
+        if (failed) resolve({ ok: false, error: failed.message || "The extension did not answer." });
+        else resolve(response || { ok: false, error: "The extension did not answer." });
+      });
+    } catch {
+      clearTimeout(timer);
+      resolve({ ok: false, error: "The extension could not capture." });
+    }
+  });
 }
 
 async function startCapture() {
