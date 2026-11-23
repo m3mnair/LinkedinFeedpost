@@ -27,6 +27,29 @@ class FeedApiTest {
   TestRestTemplate http;
 
   @Test
+  void gridStoresASnapshotWithTheLink() {
+    String png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    ResponseEntity<String> rejected = http.exchange(
+        "/api/feed",
+        HttpMethod.POST,
+        json(Map.of(
+            "postUrl", "https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A77/",
+            "snapshot", "not-a-png")),
+        String.class);
+    assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
+
+    ResponseEntity<FeedView> created = http.exchange(
+        "/api/feed",
+        HttpMethod.POST,
+        json(Map.of(
+            "postUrl", "https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A77/",
+            "snapshot", png)),
+        FeedView.class);
+    assertEquals(HttpStatus.CREATED, created.getStatusCode());
+    assertTrue(created.getBody().snapshotReady());
+  }
+
+  @Test
   void gridStoresAPastedLinkAndExportsCheckedRows() {
     ResponseEntity<String> rejected = http.exchange(
         "/api/feed",

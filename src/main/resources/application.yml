@@ -1,6 +1,8 @@
 server:
   port: ${PORT:8744}
   address: ${BIND:0.0.0.0}
+  tomcat:
+    max-http-post-size: 8MB
   error:
     include-message: never
     include-stacktrace: never

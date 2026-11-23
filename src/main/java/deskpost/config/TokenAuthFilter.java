@@ -22,7 +22,7 @@ public class TokenAuthFilter extends OncePerRequestFilter {
   public static final String COOKIE = "deskpost_token";
 
   private final TokenService tokens;
-  private final RateGate writes = new RateGate(90, 60_000);
+  private final RateGate writes = new RateGate(160, 60_000);
 
   public TokenAuthFilter(TokenService tokens) {
     this.tokens = tokens;

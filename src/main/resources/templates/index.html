@@ -56,7 +56,7 @@
       </div>
       <div class="extension">
         <h2>Chrome extension</h2>
-        <p>Download the current extension, unzip it, then open chrome://extensions, turn on Developer mode, and choose Load unpacked in the Chrome you are using. That attaches it to this browser. Paste the local key below into the extension options, open a LinkedIn post, and click Save this post. Text is read only when you click.</p>
+        <p>Download the current extension, unzip it, then open chrome://extensions, turn on Developer mode, and choose Load unpacked in the Chrome you are using. That attaches it to this browser. On For you, choose This browser and click Start capture. Paste the local key below into the extension options, open a LinkedIn post, and click Save this post. Text is read only when you click.</p>
         <a class="btn primary" th:href="@{/extension/deskpost-extension-{version}.zip(version=${version})}" th:text="'Download extension ' + ${version}" th:download="'deskpost-extension-' + ${version} + '.zip'">Download extension</a>
         <code id="local-key"></code>
         <div class="row spaced">

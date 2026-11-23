@@ -71,7 +71,9 @@ public final class Records {
   public record FeedWrite(
       @NotBlank(message = "Paste a LinkedIn post link.")
       @Size(max = 800, message = "That URL is too long.")
-      String postUrl) {}
+      String postUrl,
+      @Size(max = 2_800_000, message = "That snapshot is too large.")
+      String snapshot) {}
 
   public record FeedView(long id, String postUrl, Instant copiedAt, boolean snapshotReady) {}
 

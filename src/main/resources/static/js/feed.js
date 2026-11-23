@@ -3,7 +3,16 @@ const extensionId = document.querySelector('meta[name="deskpost-extension-id"]')
 const FEED_URL = "https://www.linkedin.com/feed/foryou/";
 const $ = (id) => document.getElementById(id);
 
-const state = { rows: [], phase: "idle", attached: false };
+const state = {
+  rows: [],
+  phase: "idle",
+  attached: false,
+  clientCapture: false,
+  watching: false,
+  detail: "",
+  saved: 0,
+  limit: 100
+};
 
 function banner(message, kind) {
   const el = $("banner");
@@ -121,7 +130,7 @@ function applyTarget() {
   $("open-help").textContent = client
     ? "Open adds a new tab in the Chrome you are using. A window is used only when Chrome is not already open."
     : "Open adds a new tab on the computer running Deskpost when Chrome is already open.";
-  const busy = state.phase === "starting" || state.phase === "collecting";
+  const busy = state.clientCapture || state.phase === "starting" || state.phase === "collecting";
   $("start-capture").disabled = busy;
   $("collect").disabled = busy;
   $("attach-status").textContent = state.attached
@@ -131,11 +140,26 @@ function applyTarget() {
 
 function renderStatus(status) {
   state.phase = status.phase;
+  state.detail = status.detail;
+  state.saved = status.saved;
+  state.limit = status.limit;
+  if (state.clientCapture) {
+    $("feed-status").textContent = `Capturing in this Chrome. ${status.saved} saved, limit ${status.limit}.`;
+    $("stop").hidden = false;
+    $("continue").hidden = true;
+    applyTarget();
+    return;
+  }
   $("feed-status").textContent = `${status.detail} ${status.saved} saved, limit ${status.limit}.`;
   const busy = status.phase === "starting" || status.phase === "collecting";
   $("stop").hidden = !busy;
   $("continue").hidden = status.phase !== "needs-login";
   applyTarget();
+}
+
+function showServerStatus() {
+  const kind = state.phase === "failed" ? "error" : "info";
+  banner(`${state.detail} ${state.saved} saved, limit ${state.limit}.`, kind);
 }
 
 function pingExtension() {
@@ -205,13 +229,62 @@ async function refresh() {
   renderStatus(status);
 }
 
-async function startCapture() {
+async function captureOnServer() {
   try {
+    state.watching = true;
     renderStatus(await api("/api/feed/collect", { method: "POST" }));
-    banner("Capture started. Each post is snapshotted and its link is copied.", "info");
+    showServerStatus();
   } catch (error) {
+    state.watching = false;
     banner(error.message, "error");
   }
+}
+
+function captureInThisBrowser() {
+  const runtime = window.chrome && chrome.runtime;
+  if (!state.attached || !runtime || !runtime.sendMessage) {
+    banner("Start capture in this browser needs the Deskpost extension loaded in this Chrome. Download the extension, load it, then click Start capture again.", "error");
+    return;
+  }
+  state.clientCapture = true;
+  applyTarget();
+  $("feed-status").textContent = "Capturing posts in this Chrome.";
+  banner("Capturing posts in this Chrome. A new For you tab opens, and the grid fills as each link is copied.", "info");
+  const poll = setInterval(() => {
+    refresh().catch(() => {});
+  }, 1500);
+  const giveUp = setTimeout(() => {
+    clearInterval(poll);
+    if (!state.clientCapture) return;
+    state.clientCapture = false;
+    banner("Capture stopped answering. Reload the extension in this Chrome if the grid stopped filling.", "error");
+    refresh().catch(() => {});
+  }, 480000);
+  try {
+    runtime.sendMessage(extensionId, { type: "start-capture", token, baseUrl: location.origin }, (response) => {
+      clearInterval(poll);
+      clearTimeout(giveUp);
+      state.clientCapture = false;
+      const failed = runtime.lastError;
+      if (failed || !response || response.ok !== true) {
+        banner((response && response.error) || "The extension could not capture. Reload it in this Chrome and try again.", "error");
+      } else {
+        banner(response.detail || "Capture finished.", response.saved ? "info" : "error");
+      }
+      refresh().catch((error) => banner(error.message, "error"));
+    });
+  } catch {
+    clearInterval(poll);
+    clearTimeout(giveUp);
+    state.clientCapture = false;
+    banner("The extension could not capture. Reload it in this Chrome and try again.", "error");
+    applyTarget();
+  }
+}
+
+function startCapture() {
+  if (targetValue() === "client") captureInThisBrowser();
+  else captureOnServer();
 }
 
 async function openOnServer() {
@@ -291,8 +364,12 @@ function bind() {
     if (targetValue() === "client") openInClient();
     else openOnServer();
   });
-  $("continue").addEventListener("click", startCapture);
+  $("continue").addEventListener("click", captureOnServer);
   $("stop").addEventListener("click", () => {
+    if (state.clientCapture && window.chrome && chrome.runtime && chrome.runtime.sendMessage) {
+      chrome.runtime.sendMessage(extensionId, { type: "stop-capture" }, () => {});
+      return;
+    }
     api("/api/feed/stop", { method: "POST" }).then(renderStatus).catch((error) => banner(error.message, "error"));
   });
   $("paste-form").addEventListener("submit", paste);
@@ -309,7 +386,16 @@ bind();
 pingExtension();
 refresh().catch((error) => banner(error.message, "error"));
 setInterval(() => {
-  if (state.phase === "starting" || state.phase === "collecting" || state.phase === "needs-login") {
-    refresh().catch(() => {});
-  }
+  const watch = state.watching
+    || state.phase === "starting"
+    || state.phase === "collecting"
+    || state.phase === "needs-login";
+  if (!watch || state.clientCapture) return;
+  refresh()
+    .then(() => {
+      if (!state.watching) return;
+      showServerStatus();
+      if (state.phase !== "starting" && state.phase !== "collecting") state.watching = false;
+    })
+    .catch(() => {});
 }, 1500);

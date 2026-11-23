@@ -1,5 +1,6 @@
 package deskpost.web;
 
+import deskpost.RequestProblem;
 import deskpost.service.FeedCollector;
 import deskpost.service.FeedLinkService;
 import deskpost.web.dto.Records.FeedStatus;
@@ -8,6 +9,7 @@ import deskpost.web.dto.Records.FeedWrite;
 import deskpost.web.dto.Records.IdList;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -60,7 +62,32 @@ public class FeedController {
 
   @PostMapping("/api/feed")
   public ResponseEntity<FeedView> add(@Valid @RequestBody FeedWrite write) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(links.add(write.postUrl(), null));
+    return ResponseEntity.status(HttpStatus.CREATED).body(links.add(write.postUrl(), png(write.snapshot())));
+  }
+
+  private static byte[] png(String snapshot) {
+    if (snapshot == null || snapshot.isBlank()) {
+      return null;
+    }
+    String raw = snapshot.trim();
+    int comma = raw.indexOf(',');
+    if (raw.startsWith("data:") && comma > 0) {
+      raw = raw.substring(comma + 1);
+    }
+    byte[] bytes;
+    try {
+      bytes = Base64.getDecoder().decode(raw);
+    } catch (IllegalArgumentException exception) {
+      throw new RequestProblem(400, "The snapshot could not be read.");
+    }
+    if (bytes.length < 8
+        || (bytes[0] & 0xff) != 0x89
+        || bytes[1] != 0x50
+        || bytes[2] != 0x4e
+        || bytes[3] != 0x47) {
+      throw new RequestProblem(400, "The snapshot is not a PNG.");
+    }
+    return bytes;
   }
 
   @PostMapping("/api/feed/delete")

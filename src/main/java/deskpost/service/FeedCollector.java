@@ -27,7 +27,8 @@ import org.springframework.stereotype.Service;
 /**
  * Walks the signed-in For you feed. The person signs in themselves in the Chrome window.
  * Deskpost never types or stores a password. Each post is snapshotted, then the
- * control menu's "Copy link to post" action supplies the URL.
+ * control menu's "Copy link to post" action supplies the URL. When that menu
+ * is missing, the post's own permalink is stored instead.
  */
 @Service
 public class FeedCollector {
@@ -48,6 +49,7 @@ public class FeedCollector {
   private Playwright playwright;
   private BrowserContext context;
   private volatile boolean stopRequested;
+  private volatile boolean headless;
   private volatile String phase;
   private volatile String detail;
 
@@ -82,8 +84,10 @@ public class FeedCollector {
         run();
       } catch (RuntimeException exception) {
         phase = "failed";
-        detail = "Chrome could not read the For you feed. Sign in if the window is waiting, then try again.";
-        log.warn("For you collection stopped: {}", exception.getClass().getSimpleName());
+        detail = headless
+            ? "Capture could not read For you without a visible window. Choose This browser, load the extension, and click Start capture."
+            : "Chrome could not read the For you feed. Sign in in the window Deskpost opened, then try again.";
+        log.warn("For you collection stopped: {} {}", exception.getClass().getSimpleName(), brief(exception));
       } finally {
         running.set(false);
       }
@@ -142,7 +146,9 @@ public class FeedCollector {
     Page page = openFeed();
     if (FeedSignIn.required(page.url(), page.title())) {
       phase = "needs-login";
-      detail = "Sign in in the Chrome tab. Deskpost does not see your password. Then click Start capture.";
+      detail = headless
+          ? "Capture has no visible window on this computer, so you cannot sign in there. Choose This browser, load the extension, and click Start capture."
+          : "Sign in in the Chrome window Deskpost opened. Deskpost does not see your password. Then click Start capture.";
       return;
     }
     phase = "collecting";
@@ -151,7 +157,8 @@ public class FeedCollector {
     Set<String> seen = new HashSet<>();
     int staleScrolls = 0;
     while (saved < FeedLinkService.LIMIT && staleScrolls < 4 && !stopRequested) {
-      Locator posts = page.locator("div.feed-shared-update-v2");
+      Locator posts = page.locator(
+          "div.feed-shared-update-v2, div[data-urn^='urn:li:activity'], div[data-urn^='urn:li:share'], div[data-urn^='urn:li:ugcPost']");
       int count = posts.count();
       if (count == 0) {
         posts = page.locator("article");
@@ -195,29 +202,53 @@ public class FeedCollector {
   private boolean copyOne(Page page, Locator post) {
     try {
       post.scrollIntoViewIfNeeded();
-      byte[] png = post.screenshot();
-      String url = copyLink(page, post);
-      page.keyboard().press("Escape");
-      if (url == null) {
-        return false;
-      }
+    } catch (RuntimeException ignored) {
+      // A post that is still laying out can still have a link.
+    }
+    byte[] png = null;
+    try {
+      png = post.screenshot();
+    } catch (RuntimeException ignored) {
+      // The row is still useful without a picture.
+    }
+    String url;
+    try {
+      url = copyLink(page, post);
+    } catch (RuntimeException exception) {
+      dismiss(page);
+      return false;
+    }
+    dismiss(page);
+    if (url == null) {
+      return false;
+    }
+    try {
       links.add(url, png);
       return true;
     } catch (RequestProblem problem) {
-      return false;
-    } catch (RuntimeException exception) {
-      dismiss(page);
       return false;
     }
   }
 
   private String copyLink(Page page, Locator post) {
+    String copied = copiedFromMenu(page, post);
+    if (copied != null) {
+      return copied;
+    }
+    return permalink(post);
+  }
+
+  private String copiedFromMenu(Page page, Locator post) {
     Locator menu = post.locator(
         "button[aria-label*='control menu' i], button[aria-label*='Open control menu' i]");
     if (menu.count() == 0) {
       return null;
     }
-    menu.first().click();
+    try {
+      menu.first().click();
+    } catch (RuntimeException exception) {
+      return null;
+    }
     Locator item = page.getByText("Copy link to post", new Page.GetByTextOptions().setExact(true));
     if (item.count() == 0) {
       dismiss(page);
@@ -234,6 +265,19 @@ public class FeedCollector {
       return deskpost.Links.postLink(dialog.first().inputValue());
     }
     return null;
+  }
+
+  private static String permalink(Locator post) {
+    String urn = post.getAttribute("data-urn");
+    if (urn != null && urn.startsWith("urn:li:")) {
+      String encoded = java.net.URLEncoder.encode(urn, java.nio.charset.StandardCharsets.UTF_8);
+      return deskpost.Links.postLink("https://www.linkedin.com/feed/update/" + encoded + "/");
+    }
+    Locator link = post.locator("a[href*='/feed/update/'], a[href*='/posts/'], a[href*='lnkd.in']");
+    if (link.count() == 0) {
+      return null;
+    }
+    return deskpost.Links.postLink(link.first().getAttribute("href"));
   }
 
   private static String readClipboard(Page page) {
@@ -302,7 +346,14 @@ public class FeedCollector {
     ensureBrowser();
     Page page = tabInOpenChrome();
     page.setDefaultTimeout(8_000);
-    page.navigate(FEED_URL, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+    page.navigate(
+        FEED_URL,
+        new Page.NavigateOptions().setTimeout(30_000).setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+    try {
+      page.bringToFront();
+    } catch (RuntimeException ignored) {
+      // The page is still usable when the window cannot be raised.
+    }
     page.waitForTimeout(1_200);
     return page;
   }
@@ -347,10 +398,12 @@ public class FeedCollector {
     boolean headed = desktopAvailable();
     try {
       context = launch(profile, !headed);
+      headless = !headed;
     } catch (RuntimeException headedFailure) {
       log.warn("Headed Chrome did not start. Retrying headless.");
       context = launch(profile, true);
-      detail = "Chrome opened without a visible window. Sign-in needs a desktop, so run this on your computer.";
+      headless = true;
+      detail = "Chrome opened without a visible window. Choose This browser to capture in the Chrome you are using.";
     }
     context.grantPermissions(List.of("clipboard-read", "clipboard-write"));
   }
@@ -365,6 +418,14 @@ public class FeedCollector {
       options.setArgs(List.of("--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"));
     }
     return playwright.chromium().launchPersistentContext(profile, options);
+  }
+
+  private static String brief(RuntimeException exception) {
+    String message = exception.getMessage();
+    if (message == null || message.isBlank()) {
+      return "";
+    }
+    return message.length() > 180 ? message.substring(0, 180) : message;
   }
 
   static boolean desktopAvailable() {

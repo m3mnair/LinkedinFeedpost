@@ -33,17 +33,17 @@ class ExtensionDownloadTest {
   void pagesOfferOnlyTheCurrentExtension() {
     ResponseEntity<String> drafts = http.getForEntity("/", String.class);
     assertEquals(HttpStatus.OK, drafts.getStatusCode());
-    assertTrue(drafts.getBody().contains("Download extension 1.3.0"));
+    assertTrue(drafts.getBody().contains("Download extension 1.4.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.2.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.0.0"));
-    assertTrue(drafts.getBody().contains("deskpost-extension-1.3.0.zip"));
-    assertTrue(drafts.getBody().contains("Version 1.3.0"));
+    assertTrue(drafts.getBody().contains("deskpost-extension-1.4.0.zip"));
+    assertTrue(drafts.getBody().contains("Version 1.4.0"));
 
     ResponseEntity<String> feed = http.getForEntity("/feed", String.class);
     assertEquals(HttpStatus.OK, feed.getStatusCode());
-    assertTrue(feed.getBody().contains("Download extension 1.3.0"));
+    assertTrue(feed.getBody().contains("Download extension 1.4.0"));
     assertFalse(feed.getBody().contains("Download extension 1.2.0"));
-    assertTrue(feed.getBody().contains("Version 1.3.0"));
+    assertTrue(feed.getBody().contains("Version 1.4.0"));
     assertTrue(feed.getBody().contains("Start capture"));
     assertTrue(feed.getBody().contains("new tab"));
     assertTrue(feed.getBody().contains("Open Chrome in"));
@@ -54,7 +54,7 @@ class ExtensionDownloadTest {
 
   @Test
   void eachReleaseDownloadsAZipStampedWithThatVersion() throws Exception {
-    assertZip("1.3.0");
+    assertZip("1.4.0");
 
     ResponseEntity<String> older = http.getForEntity("/extension/deskpost-extension-1.2.0.zip", String.class);
     assertEquals(HttpStatus.NOT_FOUND, older.getStatusCode());
@@ -94,12 +94,14 @@ class ExtensionDownloadTest {
     assertEquals(version, tree.path("version").asText());
     assertEquals("Deskpost", tree.path("name").asText());
     assertTrue(notes.contains("version " + version));
-    if ("1.3.0".equals(version)) {
+    if ("1.4.0".equals(version)) {
       assertEquals("background.js", tree.path("background").path("service_worker").asText());
       assertTrue(tree.path("externally_connectable").path("matches").toString().contains("http://localhost/*"));
       assertEquals("nnpmoebhbdllhjacmlmaccgegbgogafh", extensionId(tree.path("key").asText()));
       assertTrue(background.contains("chrome.tabs.create"));
       assertTrue(background.contains("windowId"));
+      assertTrue(background.contains("start-capture"));
+      assertTrue(background.contains("captureVisibleTab"));
       assertFalse(background.contains("new-window"));
     }
   }

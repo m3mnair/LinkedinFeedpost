@@ -1,5 +1,7 @@
 const FEED_URL = "https://www.linkedin.com/feed/foryou/";
 
+let stopCapture = false;
+
 function fromThisDesk(url) {
   try {
     const parsed = new URL(url || "");
@@ -7,6 +9,15 @@ function fromThisDesk(url) {
     return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
   } catch {
     return false;
+  }
+}
+
+function deskOrigin(url) {
+  if (!fromThisDesk(url)) return "";
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
   }
 }
 
@@ -19,14 +30,25 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     sendResponse({ ok: true, attached: true });
     return;
   }
-  if (message.type !== "open-foryou") {
-    sendResponse({ ok: false });
+  if (message.type === "stop-capture") {
+    stopCapture = true;
+    sendResponse({ ok: true });
     return;
   }
-  openFeedTab()
-    .then(() => sendResponse({ ok: true, attached: true }))
-    .catch(() => sendResponse({ ok: false }));
-  return true;
+  if (message.type === "open-foryou") {
+    openFeedTab()
+      .then(() => sendResponse({ ok: true, attached: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message.type === "start-capture") {
+    stopCapture = false;
+    captureInThisChrome(message)
+      .then((result) => sendResponse(result))
+      .catch(() => sendResponse({ ok: false, error: "Capture could not read the For you tab. Sign in if LinkedIn asks, then try again." }));
+    return true;
+  }
+  sendResponse({ ok: false, error: "Unknown request." });
 });
 
 function openFeedTab() {
@@ -34,6 +56,163 @@ function openFeedTab() {
     if (win && typeof win.id === "number") {
       return chrome.tabs.create({ windowId: win.id, url: FEED_URL, active: true });
     }
-    return chrome.windows.create({ url: FEED_URL, focused: true, type: "normal" });
+    return chrome.windows.create({ url: FEED_URL, focused: true, type: "normal" }).then((created) => {
+      return created && created.tabs && created.tabs[0];
+    });
   });
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function waitForLoad(tabId) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      resolve();
+    };
+    const timer = setTimeout(finish, 20000);
+    function onUpdated(id, info) {
+      if (id === tabId && info.status === "complete") finish();
+    }
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.tabs.get(tabId, (tab) => {
+      if (chrome.runtime.lastError) return;
+      if (tab && tab.status === "complete") finish();
+    });
+  });
+}
+
+function readVisiblePosts() {
+  const path = location.pathname || "";
+  const title = document.title || "";
+  const login = path.startsWith("/login")
+    || path.startsWith("/authwall")
+    || path.startsWith("/checkpoint")
+    || path.startsWith("/uas/")
+    || /sign in|join linkedin/i.test(title);
+  if (login) return { needsLogin: true, items: [] };
+  const cards = [...document.querySelectorAll(
+    "div.feed-shared-update-v2, div[data-urn^='urn:li:activity'], div[data-urn^='urn:li:share'], div[data-urn^='urn:li:ugcPost'], article"
+  )];
+  const items = [];
+  const seen = new Set();
+  for (const card of cards) {
+    const urn = card.getAttribute("data-urn") || "";
+    const anchor = card.querySelector("a[href*='/feed/update/'], a[href*='/posts/']");
+    let url = anchor && anchor.href ? anchor.href : "";
+    if (!url && urn.startsWith("urn:li:")) {
+      url = "https://www.linkedin.com/feed/update/" + encodeURIComponent(urn) + "/";
+    }
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const index = items.length;
+    card.setAttribute("data-deskpost-index", String(index));
+    items.push({ url, index });
+  }
+  return { needsLogin: false, items };
+}
+
+function focusPost(index) {
+  const card = document.querySelector(`[data-deskpost-index="${index}"]`);
+  if (!card) return false;
+  card.scrollIntoView({ block: "center" });
+  return true;
+}
+
+async function savePost(origin, token, postUrl, dataUrl) {
+  const snapshot = typeof dataUrl === "string" && dataUrl.includes(",") ? dataUrl.split(",")[1] : "";
+  const response = await fetch(origin + "/api/feed", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Deskpost-Token": token
+    },
+    body: JSON.stringify({ postUrl, snapshot })
+  });
+  if (response.status === 409) return "duplicate";
+  if (response.status === 400) {
+    const data = await response.json().catch(() => ({}));
+    if (String(data.error || "").includes("100")) return "full";
+    return "skip";
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || "Deskpost refused a post.");
+  }
+  return "saved";
+}
+
+async function captureInThisChrome(message) {
+  const origin = deskOrigin(message && message.baseUrl);
+  const token = message && typeof message.token === "string" ? message.token.trim() : "";
+  if (!origin || token.length < 8 || token.length > 200) {
+    return { ok: false, error: "Deskpost did not send a local key. Reload this page and try again." };
+  }
+  const tab = await openFeedTab();
+  const tabId = tab && tab.id;
+  const windowId = tab && tab.windowId;
+  if (!tabId) return { ok: false, error: "Could not open For you in this Chrome." };
+  await waitForLoad(tabId);
+  await delay(1500);
+  const seen = new Set();
+  let saved = 0;
+  let empty = 0;
+  while (saved < 100 && empty < 4 && !stopCapture) {
+    const read = await chrome.scripting.executeScript({ target: { tabId }, func: readVisiblePosts });
+    const page = read && read[0] && read[0].result;
+    if (!page) break;
+    if (page.needsLogin) {
+      return {
+        ok: true,
+        saved,
+        detail: "Sign in on the LinkedIn tab in this Chrome. Deskpost does not see your password. Then click Start capture."
+      };
+    }
+    let added = 0;
+    for (const item of page.items || []) {
+      if (stopCapture || saved >= 100) break;
+      if (!item || !item.url || seen.has(item.url)) continue;
+      seen.add(item.url);
+      await chrome.scripting.executeScript({ target: { tabId }, func: focusPost, args: [item.index] });
+      await delay(250);
+      let dataUrl = "";
+      try {
+        dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+      } catch {
+        dataUrl = "";
+      }
+      let outcome = await savePost(origin, token, item.url, dataUrl);
+      if (outcome === "skip" && dataUrl) outcome = await savePost(origin, token, item.url, "");
+      if (outcome === "full") {
+        return { ok: true, saved, detail: `Copied ${saved} posts. The grid stops at 100.` };
+      }
+      if (outcome === "saved") {
+        saved += 1;
+        added += 1;
+      }
+    }
+    if (added === 0) empty += 1;
+    else empty = 0;
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => window.scrollBy(0, Math.max(900, window.innerHeight))
+    });
+    await delay(900);
+  }
+  if (stopCapture) {
+    return { ok: true, saved, detail: `Stopped at ${saved} copied posts.` };
+  }
+  return {
+    ok: true,
+    saved,
+    detail: saved
+      ? `Copied ${saved} posts from this Chrome.`
+      : "No posts were copied. Stay signed in on For you in this Chrome and try again."
+  };
 }
