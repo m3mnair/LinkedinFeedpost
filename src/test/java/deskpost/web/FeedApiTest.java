@@ -27,6 +27,23 @@ class FeedApiTest {
   TestRestTemplate http;
 
   @Test
+  void captureLogKeepsTheStatusLine() {
+    String message = "Start capture clicked for the log test.";
+    ResponseEntity<String> saved = http.exchange(
+        "/api/feed/log",
+        HttpMethod.POST,
+        json(Map.of("message", message)),
+        String.class);
+    assertEquals(HttpStatus.OK, saved.getStatusCode());
+    assertTrue(saved.getBody().contains(message));
+    assertTrue(saved.getBody().contains("data/capture.log"));
+
+    ResponseEntity<String> read = http.exchange("/api/feed/log", HttpMethod.GET, new HttpEntity<>(headers()), String.class);
+    assertEquals(HttpStatus.OK, read.getStatusCode());
+    assertTrue(read.getBody().contains(message));
+  }
+
+  @Test
   void gridStoresASnapshotWithTheLink() {
     String png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
     ResponseEntity<String> rejected = http.exchange(

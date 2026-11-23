@@ -79,6 +79,13 @@ public final class Records {
 
   public record FeedStatus(String phase, String detail, int saved, int limit) {}
 
+  public record LogWrite(
+      @NotBlank(message = "The log line is empty.")
+      @Size(max = 400, message = "That log line is too long.")
+      String message) {}
+
+  public record LogView(List<String> lines, String file) {}
+
   public record IdList(
       @NotEmpty(message = "Check one or more rows.")
       @Size(max = 100, message = "Select at most 100 rows.")

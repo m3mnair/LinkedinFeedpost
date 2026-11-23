@@ -74,7 +74,7 @@ public class ExtensionArchive {
 
   private static String installNotes(String version) {
     return """
-        Deskpost extension %s
+        LinkedinFeedpost extension %s
 
         1. Unzip this folder.
         2. In Chrome, open chrome://extensions

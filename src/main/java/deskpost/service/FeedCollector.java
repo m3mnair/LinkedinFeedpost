@@ -39,6 +39,7 @@ public class FeedCollector {
 
   private final boolean enabled;
   private final FeedLinkService links;
+  private final CaptureLog journal;
   private final ExecutorService thread = Executors.newSingleThreadExecutor(runnable -> {
     Thread worker = new Thread(runnable, "deskpost-feed");
     worker.setDaemon(true);
@@ -53,9 +54,10 @@ public class FeedCollector {
   private volatile String phase;
   private volatile String detail;
 
-  public FeedCollector(DeskpostProperties properties, FeedLinkService links) {
+  public FeedCollector(DeskpostProperties properties, FeedLinkService links, CaptureLog journal) {
     this.enabled = properties.isBrowser();
     this.links = links;
+    this.journal = journal;
     if (enabled) {
       this.phase = "idle";
       this.detail = "Click Start capture when you are ready. You sign in yourself in Chrome.";
@@ -74,20 +76,22 @@ public class FeedCollector {
       throw new RequestProblem(503, "Collection needs Chrome. It is turned off in this run.");
     }
     if (!running.compareAndSet(false, true)) {
+      note("Start capture was clicked again while a capture is already running.");
       return status();
     }
     stopRequested = false;
     phase = "starting";
-    detail = "Starting capture.";
+    note("Start capture. Server Chrome is opening For you.");
     thread.submit(() -> {
       try {
         run();
       } catch (RuntimeException exception) {
         phase = "failed";
-        detail = headless
-            ? "Capture could not read For you without a visible window. Choose This browser, load the extension, and click Start capture."
-            : "Chrome could not read the For you feed. Sign in in the window Deskpost opened, then try again.";
-        log.warn("For you collection stopped: {} {}", exception.getClass().getSimpleName(), brief(exception));
+        String reason = brief(exception);
+        note(headless
+            ? "Capture failed with no visible window. Choose This browser and load LinkedinFeedpost. " + reason
+            : "Capture failed. Sign in in the Chrome window that opened, then try again. " + reason);
+        log.warn("For you collection stopped: {} {}", exception.getClass().getSimpleName(), reason);
       } finally {
         running.set(false);
       }
@@ -110,7 +114,7 @@ public class FeedCollector {
         openOnly();
       } catch (RuntimeException exception) {
         phase = "failed";
-        detail = "Chrome could not open For you.";
+        note("Chrome could not open For you. " + brief(exception));
         log.warn("Opening For you stopped: {}", exception.getClass().getSimpleName());
       } finally {
         running.set(false);
@@ -144,16 +148,17 @@ public class FeedCollector {
 
   private void run() {
     Page page = openFeed();
+    note("Chrome is on " + clip(page.url()) + ". Title: " + clip(page.title()) + ".");
     if (FeedSignIn.required(page.url(), page.title())) {
       phase = "needs-login";
-      detail = headless
-          ? "Capture has no visible window on this computer, so you cannot sign in there. Choose This browser, load the extension, and click Start capture."
-          : "Sign in in the Chrome window Deskpost opened. Deskpost does not see your password. Then click Start capture.";
+      note(headless
+          ? "Capture has no visible window, so you cannot sign in there. Choose This browser and load LinkedinFeedpost."
+          : "Sign in in the Chrome window that opened. The password stays in Chrome. Then click Start capture.");
       return;
     }
     phase = "collecting";
     int saved = links.count();
-    detail = "Copied " + saved + " of " + FeedLinkService.LIMIT + ".";
+    note("Reading posts. " + saved + " already in the grid.");
     Set<String> seen = new HashSet<>();
     int staleScrolls = 0;
     while (saved < FeedLinkService.LIMIT && staleScrolls < 4 && !stopRequested) {
@@ -164,6 +169,7 @@ public class FeedCollector {
         posts = page.locator("article");
         count = posts.count();
       }
+      note("Cards on screen: " + count + ". Saved so far: " + saved + ".");
       boolean added = false;
       for (int index = 0; index < count && saved < FeedLinkService.LIMIT && !stopRequested; index++) {
         Locator post = posts.nth(index);
@@ -190,13 +196,13 @@ public class FeedCollector {
     }
     if (stopRequested) {
       phase = "idle";
-      detail = "Stopped at " + links.count() + " copied posts.";
+      note("Stopped at " + links.count() + " copied posts.");
       return;
     }
     phase = "done";
-    detail = saved == 0
-        ? "No post links were copied. Stay on For you and try again."
-        : "Copied " + saved + " posts. The grid stops at 100.";
+    note(saved == 0
+        ? "No post links were copied. Stay signed in on For you and try again."
+        : "Copied " + saved + " posts. The grid stops at 100.");
   }
 
   private boolean copyOne(Page page, Locator post) {
@@ -224,6 +230,7 @@ public class FeedCollector {
     }
     try {
       links.add(url, png);
+      journal.event("Saved " + clip(url));
       return true;
     } catch (RequestProblem problem) {
       return false;
@@ -322,7 +329,7 @@ public class FeedCollector {
     try {
       ChromeOpen.openTab(FEED_URL);
       phase = "idle";
-      detail = "Chrome is already open. For you was opened in a new tab.";
+      note("Chrome is already open. For you was opened in a new tab. Capture has not started.");
       return true;
     } catch (java.io.IOException exception) {
       log.warn("Could not open a tab in the running Chrome. Starting a window.");
@@ -399,11 +406,14 @@ public class FeedCollector {
     try {
       context = launch(profile, !headed);
       headless = !headed;
+      if (headless) {
+        note("This computer has no visible desktop, so capture cannot show a Chrome window.");
+      }
     } catch (RuntimeException headedFailure) {
       log.warn("Headed Chrome did not start. Retrying headless.");
       context = launch(profile, true);
       headless = true;
-      detail = "Chrome opened without a visible window. Choose This browser to capture in the Chrome you are using.";
+      note("Chrome opened without a visible window. Choose This browser and load LinkedinFeedpost.");
     }
     context.grantPermissions(List.of("clipboard-read", "clipboard-write"));
   }
@@ -418,6 +428,19 @@ public class FeedCollector {
       options.setArgs(List.of("--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"));
     }
     return playwright.chromium().launchPersistentContext(profile, options);
+  }
+
+  private void note(String message) {
+    detail = message;
+    journal.event(message);
+  }
+
+  private static String clip(String value) {
+    if (value == null || value.isBlank()) {
+      return "(blank)";
+    }
+    String trimmed = value.replaceAll("[\\r\\n]+", " ").trim();
+    return trimmed.length() > 140 ? trimmed.substring(0, 140) : trimmed;
   }
 
   private static String brief(RuntimeException exception) {

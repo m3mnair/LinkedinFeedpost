@@ -142,6 +142,23 @@ a.header-download {
 
 .feed-status { padding: 12px 14px 0; }
 
+.log-title {
+  margin: 16px 14px 0;
+  font-size: 16px;
+}
+
+.capture-log {
+  margin: 8px 14px 0;
+  max-height: 220px;
+  overflow: auto;
+  background: #211e1a;
+  color: #f6f1e8;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font: 13px/1.45 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+}
+
 .connection {
   margin: 12px 14px 0;
   padding: 10px 12px;

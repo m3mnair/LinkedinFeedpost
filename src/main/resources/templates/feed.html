@@ -23,7 +23,7 @@
       <a class="header-download" th:href="@{/extension/deskpost-extension-{version}.zip(version=${version})}" th:text="'Download extension ' + ${version}" th:download="'deskpost-extension-' + ${version} + '.zip'">Download extension</a>
     </nav>
     <div class="status-cluster">
-      <span th:text="'Version ' + ${version}">Version 1.6.0</span>
+      <span th:text="'Version ' + ${version}">Version 1.7.0</span>
       <span>Port 8744</span>
     </div>
   </header>
@@ -49,6 +49,9 @@
       <p class="hint feed-status" id="open-help">If Chrome is already open, Open adds a new tab. A window starts only when Chrome is not running.</p>
       <p class="connection" id="attach-status" data-connected="no">Checking whether the extension is connected.</p>
       <p class="hint feed-status" id="feed-status">Loading the grid.</p>
+      <h3 class="log-title">Capture log</h3>
+      <p class="hint feed-status">These lines are also saved in data/capture.log next to the app.</p>
+      <pre id="capture-log" class="capture-log">Waiting for the log.</pre>
       <form class="paste-row" id="paste-form">
         <label class="paste-label">
           <span>Manual. Paste a copied post link</span>

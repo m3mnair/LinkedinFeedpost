@@ -109,7 +109,7 @@ async function connectionState() {
     if (!response.ok) {
       return { connected: false, detail: "Not connected. Deskpost did not answer." };
     }
-    return { connected: true, detail: "Connected to Deskpost on this computer." };
+    return { connected: true, detail: "Connected to LinkedinFeedpost on this computer." };
   } catch {
     return { connected: false, detail: "Not connected. Start Deskpost on this computer." };
   }
@@ -122,7 +122,7 @@ async function showConnection() {
   await chrome.action.setBadgeText({ text });
   await chrome.action.setBadgeBackgroundColor({ color });
   await chrome.action.setTitle({
-    title: state.connected ? "Connected to Deskpost" : "Not connected to Deskpost"
+    title: state.connected ? "Connected to LinkedinFeedpost" : "Not connected to LinkedinFeedpost"
   });
   return state;
 }
@@ -224,16 +224,36 @@ async function savePost(origin, token, postUrl, dataUrl) {
   return "saved";
 }
 
+async function report(origin, token, message) {
+  try {
+    await fetch(origin + "/api/feed/log", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Deskpost-Token": token
+      },
+      body: JSON.stringify({ message })
+    });
+  } catch {
+    // Capture continues when the log cannot be stored.
+  }
+}
+
 async function captureInThisChrome(message) {
   const origin = deskOrigin(message && message.baseUrl);
   const token = message && typeof message.token === "string" ? message.token.trim() : "";
   if (!origin || token.length < 8 || token.length > 200) {
     return { ok: false, error: "Deskpost did not send a local key. Reload this page and try again." };
   }
+  await report(origin, token, "LinkedinFeedpost received Start capture in this Chrome.");
   const tab = await openFeedTab();
   const tabId = tab && tab.id;
   const windowId = tab && tab.windowId;
-  if (!tabId) return { ok: false, error: "Could not open For you in this Chrome." };
+  if (!tabId) {
+    await report(origin, token, "LinkedinFeedpost could not open a For you tab.");
+    return { ok: false, error: "Could not open For you in this Chrome." };
+  }
+  await report(origin, token, "LinkedinFeedpost opened For you in a tab and is waiting for it to load.");
   await waitForLoad(tabId);
   await delay(1500);
   const seen = new Set();
@@ -242,13 +262,15 @@ async function captureInThisChrome(message) {
   while (saved < 100 && empty < 4 && !stopCapture) {
     const read = await chrome.scripting.executeScript({ target: { tabId }, func: readVisiblePosts });
     const page = read && read[0] && read[0].result;
-    if (!page) break;
+    if (!page) {
+      await report(origin, token, "LinkedinFeedpost could not read the For you tab.");
+      break;
+    }
+    await report(origin, token, "LinkedinFeedpost sees " + ((page.items && page.items.length) || 0) + " posts on screen. Saved " + saved + ".");
     if (page.needsLogin) {
-      return {
-        ok: true,
-        saved,
-        detail: "Sign in on the LinkedIn tab in this Chrome. Deskpost does not see your password. Then click Start capture."
-      };
+      const detail = "Sign in on the LinkedIn tab in this Chrome. The password stays in Chrome. Then click Start capture.";
+      await report(origin, token, detail);
+      return { ok: true, saved, detail };
     }
     let added = 0;
     for (const item of page.items || []) {
@@ -271,6 +293,7 @@ async function captureInThisChrome(message) {
       if (outcome === "saved") {
         saved += 1;
         added += 1;
+        await report(origin, token, "Saved " + item.url);
       }
     }
     if (added === 0) empty += 1;
@@ -281,14 +304,11 @@ async function captureInThisChrome(message) {
     });
     await delay(900);
   }
-  if (stopCapture) {
-    return { ok: true, saved, detail: `Stopped at ${saved} copied posts.` };
-  }
-  return {
-    ok: true,
-    saved,
-    detail: saved
+  const detail = stopCapture
+    ? `Stopped at ${saved} copied posts.`
+    : saved
       ? `Copied ${saved} posts from this Chrome.`
-      : "No posts were copied. Stay signed in on For you in this Chrome and try again."
-  };
+      : "No posts were copied. Stay signed in on For you in this Chrome and try again.";
+  await report(origin, token, detail);
+  return { ok: true, saved, detail };
 }

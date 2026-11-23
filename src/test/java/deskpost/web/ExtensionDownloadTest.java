@@ -33,18 +33,20 @@ class ExtensionDownloadTest {
   void pagesOfferOnlyTheCurrentExtension() {
     ResponseEntity<String> drafts = http.getForEntity("/", String.class);
     assertEquals(HttpStatus.OK, drafts.getStatusCode());
-    assertTrue(drafts.getBody().contains("Download extension 1.6.0"));
+    assertTrue(drafts.getBody().contains("Download extension 1.7.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.2.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.0.0"));
-    assertTrue(drafts.getBody().contains("deskpost-extension-1.6.0.zip"));
-    assertTrue(drafts.getBody().contains("Version 1.6.0"));
+    assertTrue(drafts.getBody().contains("deskpost-extension-1.7.0.zip"));
+    assertTrue(drafts.getBody().contains("Version 1.7.0"));
 
     ResponseEntity<String> feed = http.getForEntity("/feed", String.class);
     assertEquals(HttpStatus.OK, feed.getStatusCode());
-    assertTrue(feed.getBody().contains("Download extension 1.6.0"));
+    assertTrue(feed.getBody().contains("Download extension 1.7.0"));
     assertFalse(feed.getBody().contains("Download extension 1.2.0"));
-    assertTrue(feed.getBody().contains("Version 1.6.0"));
+    assertTrue(feed.getBody().contains("Version 1.7.0"));
     assertTrue(feed.getBody().contains("Checking whether the extension is connected."));
+    assertTrue(feed.getBody().contains("Capture log"));
+    assertTrue(feed.getBody().contains("data/capture.log"));
     assertTrue(feed.getBody().contains("Start capture"));
     assertTrue(feed.getBody().contains("new tab"));
     assertTrue(feed.getBody().contains("Open Chrome in"));
@@ -55,7 +57,7 @@ class ExtensionDownloadTest {
 
   @Test
   void eachReleaseDownloadsAZipStampedWithThatVersion() throws Exception {
-    assertZip("1.6.0");
+    assertZip("1.7.0");
 
     ResponseEntity<String> older = http.getForEntity("/extension/deskpost-extension-1.2.0.zip", String.class);
     assertEquals(HttpStatus.NOT_FOUND, older.getStatusCode());
@@ -97,9 +99,9 @@ class ExtensionDownloadTest {
     assertTrue(names.containsAll(Set.of("manifest.json", "popup.js", "options.html", "icon128.png", "INSTALL.txt")));
     JsonNode tree = mapper.readTree(manifest);
     assertEquals(version, tree.path("version").asText());
-    assertEquals("Deskpost", tree.path("name").asText());
+    assertEquals("LinkedinFeedpost", tree.path("name").asText());
     assertTrue(notes.contains("version " + version));
-    if ("1.6.0".equals(version)) {
+    if ("1.7.0".equals(version)) {
       assertEquals("background.js", tree.path("background").path("service_worker").asText());
       assertTrue(tree.path("externally_connectable").path("matches").toString().contains("http://localhost/*"));
       assertTrue(tree.path("permissions").toString().contains("alarms"));
@@ -109,7 +111,9 @@ class ExtensionDownloadTest {
       assertTrue(background.contains("start-capture"));
       assertTrue(background.contains("captureVisibleTab"));
       assertTrue(background.contains("setBadgeText"));
-      assertTrue(background.contains("Connected to Deskpost on this computer."));
+      assertTrue(background.contains("Connected to LinkedinFeedpost on this computer."));
+      assertTrue(background.contains("/api/feed/log"));
+      assertTrue(notes.contains("LinkedinFeedpost"));
       assertTrue(background.contains("Not connected."));
       assertTrue(popup.contains("Not connected."));
       assertFalse(background.contains("new-window"));

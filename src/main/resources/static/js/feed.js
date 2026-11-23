@@ -150,7 +150,7 @@ function applyTarget() {
   attach.dataset.connected = state.attached ? "yes" : "no";
   attach.textContent = state.attached
     ? "Connected. The extension is attached to this Chrome."
-    : "Not connected. Load the extension in this Chrome, then reopen this page.";
+    : "Not connected. Load the LinkedinFeedpost extension in this Chrome, then reopen this page.";
 }
 
 function renderStatus(status) {
@@ -244,6 +244,25 @@ async function refresh() {
   renderStatus(status);
 }
 
+async function note(message) {
+  try {
+    await api("/api/feed/log", { method: "POST", json: { message } });
+  } catch {
+    // The capture log still refreshes on the next poll when the desk can be reached.
+  }
+}
+
+async function refreshLog() {
+  try {
+    const data = await api("/api/feed/log");
+    const lines = data.lines || [];
+    $("capture-log").textContent = lines.length ? lines.join("\n") : "No capture activity yet. Click Start capture.";
+    $("capture-log").scrollTop = $("capture-log").scrollHeight;
+  } catch {
+    // Leave the last lines on screen.
+  }
+}
+
 async function captureOnServer() {
   try {
     state.watching = true;
@@ -251,14 +270,17 @@ async function captureOnServer() {
     showServerStatus();
   } catch (error) {
     state.watching = false;
+    note(error.message);
     banner(error.message, "error");
   }
 }
 
-function captureInThisBrowser() {
+async function captureInThisBrowser() {
   const runtime = window.chrome && chrome.runtime;
   if (!state.attached || !runtime || !runtime.sendMessage) {
-    banner("Start capture in this browser needs the Deskpost extension loaded in this Chrome. Download the extension, load it, then click Start capture again.", "error");
+    const message = "Not connected. Load the LinkedinFeedpost extension in this Chrome, then click Start capture again.";
+    await note(message);
+    banner(message, "error");
     return;
   }
   state.clientCapture = true;
@@ -297,9 +319,12 @@ function captureInThisBrowser() {
   }
 }
 
-function startCapture() {
-  if (targetValue() === "client") captureInThisBrowser();
-  else captureOnServer();
+async function startCapture() {
+  const where = targetValue() === "client" ? "this browser" : "the server";
+  await note("Start capture clicked. Open Chrome in " + where + ".");
+  await refreshLog();
+  if (targetValue() === "client") await captureInThisBrowser();
+  else await captureOnServer();
 }
 
 async function openOnServer() {
@@ -414,7 +439,9 @@ function bind() {
 bind();
 pingExtension();
 refresh().catch((error) => banner(error.message, "error"));
+refreshLog();
 setInterval(() => {
+  refreshLog();
   const watch = state.watching
     || state.phase === "starting"
     || state.phase === "collecting"

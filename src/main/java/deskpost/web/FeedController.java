@@ -1,12 +1,15 @@
 package deskpost.web;
 
 import deskpost.RequestProblem;
+import deskpost.service.CaptureLog;
 import deskpost.service.FeedCollector;
 import deskpost.service.FeedLinkService;
 import deskpost.web.dto.Records.FeedStatus;
 import deskpost.web.dto.Records.FeedView;
 import deskpost.web.dto.Records.FeedWrite;
 import deskpost.web.dto.Records.IdList;
+import deskpost.web.dto.Records.LogView;
+import deskpost.web.dto.Records.LogWrite;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -29,10 +32,12 @@ public class FeedController {
 
   private final FeedLinkService links;
   private final FeedCollector collector;
+  private final CaptureLog journal;
 
-  public FeedController(FeedLinkService links, FeedCollector collector) {
+  public FeedController(FeedLinkService links, FeedCollector collector, CaptureLog journal) {
     this.links = links;
     this.collector = collector;
+    this.journal = journal;
   }
 
   @GetMapping("/api/feed")
@@ -58,6 +63,17 @@ public class FeedController {
   @PostMapping("/api/feed/stop")
   public FeedStatus stop() {
     return collector.stop();
+  }
+
+  @GetMapping("/api/feed/log")
+  public LogView log() {
+    return new LogView(journal.recent(), "data/capture.log");
+  }
+
+  @PostMapping("/api/feed/log")
+  public LogView note(@Valid @RequestBody LogWrite write) {
+    journal.event(write.message());
+    return log();
   }
 
   @PostMapping("/api/feed")
