@@ -8,7 +8,7 @@
   <meta name="linkedinfeedpost-extension-id" th:content="${extensionId}">
   <meta name="theme-color" content="#211e1a">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" th:href="@{/css/app.css(v=${version})}">
 </head>
 <body>
   <header class="top">
@@ -23,7 +23,7 @@
       <a class="header-download" th:href="@{/extension/LinkedinFeedpost-{version}.zip(version=${version})}" th:text="'Download LinkedinFeedpost ' + ${version}" th:download="'LinkedinFeedpost-' + ${version} + '.zip'">Download extension</a>
     </nav>
     <div class="status-cluster">
-      <span th:text="'Version ' + ${version}">Version 1.10.0</span>
+      <span th:text="'Version ' + ${version}">Version 1.11.0</span>
       <span>Port 8744</span>
     </div>
   </header>
@@ -81,6 +81,6 @@
       <p class="trust">LinkedinFeedpost does not type your LinkedIn password and does not publish, follow, or message anyone. Delete and Excel apply to the checked rows.</p>
     </section>
   </main>
-  <script src="/js/feed.js"></script>
+  <script th:src="@{/js/feed.js(v=${version})}"></script>
 </body>
 </html>

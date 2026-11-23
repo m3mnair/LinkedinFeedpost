@@ -1,5 +1,7 @@
-const token = document.querySelector('meta[name="deskpost-token"]').content;
-const extensionId = document.querySelector('meta[name="linkedinfeedpost-extension-id"]').content;
+const tokenMeta = document.querySelector('meta[name="deskpost-token"]');
+const extensionMeta = document.querySelector('meta[name="linkedinfeedpost-extension-id"]');
+const token = tokenMeta ? tokenMeta.content : "";
+const extensionId = extensionMeta ? extensionMeta.content : "";
 const FEED_URL = "https://www.linkedin.com/feed/foryou/";
 const $ = (id) => document.getElementById(id);
 
@@ -253,13 +255,15 @@ async function note(message) {
 }
 
 async function refreshLog() {
+  const box = $("capture-log");
+  if (!box) return;
   try {
     const data = await api("/api/feed/log");
     const lines = data.lines || [];
-    $("capture-log").textContent = lines.length ? lines.join("\n") : "No capture activity yet. Click Start capture.";
-    $("capture-log").scrollTop = $("capture-log").scrollHeight;
-  } catch {
-    // Leave the last lines on screen.
+    box.textContent = lines.length ? lines.join("\n") : "No capture activity yet. Click Start capture.";
+    box.scrollTop = box.scrollHeight;
+  } catch (error) {
+    box.textContent = "The capture log could not be read. " + error.message;
   }
 }
 
