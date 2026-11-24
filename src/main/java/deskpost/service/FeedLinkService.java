@@ -41,8 +41,14 @@ public class FeedLinkService {
     if (url == null) {
       throw new RequestProblem(400, "That is not an https LinkedIn post link.");
     }
-    if (links.existsByPostUrl(url)) {
-      throw new RequestProblem(409, "That post link is already in the grid.");
+    var existing = links.findByPostUrl(url);
+    if (existing.isPresent()) {
+      FeedLink row = existing.get();
+      if (row.isSnapshotReady() || png == null || png.length <= 32) {
+        throw new RequestProblem(409, "That post link is already in the grid.");
+      }
+      storeSnapshot(row, png);
+      return toView(links.save(row));
     }
     if (links.count() >= LIMIT) {
       throw new RequestProblem(400, "The grid already has 100 posts. Delete some before copying more.");
@@ -58,20 +64,24 @@ public class FeedLinkService {
       throw new RequestProblem(409, "That post link is already in the grid.");
     }
     if (png != null && png.length > 32) {
-      if (png.length > 2_000_000) {
-        throw new RequestProblem(400, "That snapshot is too large.");
-      }
-      try {
-        Path path = snapshotFile(saved.getId());
-        Files.createDirectories(path.getParent());
-        Files.write(path, png);
-        saved.setSnapshotReady(true);
-        saved = links.save(saved);
-      } catch (IOException exception) {
-        throw new RequestProblem(500, "The link was saved but the snapshot could not be stored.");
-      }
+      storeSnapshot(saved, png);
+      saved = links.save(saved);
     }
     return toView(saved);
+  }
+
+  private void storeSnapshot(FeedLink row, byte[] png) {
+    if (png.length > 2_000_000) {
+      throw new RequestProblem(400, "That snapshot is too large.");
+    }
+    try {
+      Path path = snapshotFile(row.getId());
+      Files.createDirectories(path.getParent());
+      Files.write(path, png);
+      row.setSnapshotReady(true);
+    } catch (IOException exception) {
+      throw new RequestProblem(500, "The link was saved but the snapshot could not be stored.");
+    }
   }
 
   @Transactional

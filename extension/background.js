@@ -6,6 +6,7 @@ let stepWindowId = null;
 let stepSeen = new Set();
 let stepSaved = 0;
 let stepNoted = "";
+let stepSnapTabId = null;
 
 function fromThisDesk(url) {
   try {
@@ -359,7 +360,61 @@ async function savePost(origin, token, postUrl, dataUrl) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.error || "LinkedinFeedpost refused a post.");
   }
-  return "saved";
+  const data = await response.json().catch(() => ({}));
+  return data.snapshotReady ? "saved" : "link";
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 1) {
+    binary += String.fromCharCode(bytes[index]);
+  }
+  return btoa(binary);
+}
+
+async function shrinkSnapshot(dataUrl) {
+  const blob = await (await fetch(dataUrl)).blob();
+  const bitmap = await createImageBitmap(blob);
+  let width = bitmap.width;
+  let height = bitmap.height;
+  if (width > 960) {
+    height = Math.max(1, Math.round(height * (960 / width)));
+    width = 960;
+  }
+  const canvas = new OffscreenCanvas(width, height);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
+  let out = await canvas.convertToBlob({ type: "image/png" });
+  if (out.size > 1400000) {
+    width = Math.max(1, Math.round(width * 0.6));
+    height = Math.max(1, Math.round(height * 0.6));
+    const smaller = new OffscreenCanvas(width, height);
+    smaller.getContext("2d").drawImage(bitmap, 0, 0, width, height);
+    out = await smaller.convertToBlob({ type: "image/png" });
+  }
+  bitmap.close();
+  const bytes = new Uint8Array(await out.arrayBuffer());
+  return "data:image/png;base64," + bytesToBase64(bytes);
+}
+
+async function capturePost(postUrl) {
+  if (!stepWindowId) return "";
+  try {
+    await chrome.windows.update(stepWindowId, { focused: true });
+  } catch {
+    // The tab can still be captured when the window is already in front.
+  }
+  if (!stepSnapTabId) {
+    const created = await chrome.tabs.create({ windowId: stepWindowId, url: postUrl, active: true });
+    stepSnapTabId = created && created.id;
+  } else {
+    await chrome.tabs.update(stepSnapTabId, { url: postUrl, active: true });
+  }
+  if (!stepSnapTabId) return "";
+  await waitForLoad(stepSnapTabId);
+  await delay(1500);
+  const shot = await chrome.tabs.captureVisibleTab(stepWindowId, { format: "png" });
+  if (!shot) return "";
+  return shrinkSnapshot(shot);
 }
 
 async function report(origin, token, message) {
@@ -396,6 +451,7 @@ async function captureStep(message) {
     stepSeen = new Set();
     stepSaved = 0;
     stepNoted = "";
+    stepSnapTabId = null;
     stopCapture = false;
     await report(origin, token, "LinkedinFeedpost received Start capture in this Chrome.");
     const tab = await openFeedTab();
@@ -465,18 +521,9 @@ async function captureStep(message) {
     if (!postUrl || stepSeen.has(postUrl)) continue;
     stepSeen.add(postUrl);
     item.url = postUrl;
-    await chrome.scripting.executeScript({
-      target: { tabId: stepTabId },
-      func: (token) => {
-        const card = document.querySelector(`[data-deskpost-token="${token}"]`);
-        if (card) card.scrollIntoView({ block: "center" });
-      },
-      args: [item.token]
-    });
-    await delay(200);
     let dataUrl = "";
     try {
-      dataUrl = await chrome.tabs.captureVisibleTab(stepWindowId, { format: "png" });
+      dataUrl = await capturePost(postUrl);
     } catch {
       dataUrl = "";
     }
@@ -487,16 +534,25 @@ async function captureStep(message) {
       await report(origin, token, detail);
       return { ok: true, done: true, saved: stepSaved, added, detail };
     }
-    if (outcome === "saved") {
+    if (outcome === "saved" || outcome === "link") {
       stepSaved += 1;
       added += 1;
-      await report(origin, token, "Saved " + item.url);
+      await report(origin, token, outcome === "saved"
+        ? "Saved " + item.url
+        : "Saved the link. No snapshot. " + item.url);
     }
   }
   if (stepSaved >= 100) {
     const detail = `Copied ${stepSaved} posts. The grid stops at 100.`;
     await report(origin, token, detail);
     return { ok: true, done: true, saved: stepSaved, added, detail };
+  }
+  if (stepTabId) {
+    try {
+      await chrome.tabs.update(stepTabId, { active: true });
+    } catch {
+      // Scrolling still runs when the feed tab is already active.
+    }
   }
   await chrome.scripting.executeScript({
     target: { tabId: stepTabId },

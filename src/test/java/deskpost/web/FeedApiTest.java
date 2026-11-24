@@ -64,6 +64,24 @@ class FeedApiTest {
         FeedView.class);
     assertEquals(HttpStatus.CREATED, created.getStatusCode());
     assertTrue(created.getBody().snapshotReady());
+
+    ResponseEntity<FeedView> bare = http.exchange(
+        "/api/feed",
+        HttpMethod.POST,
+        json(Map.of("postUrl", "https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A88/")),
+        FeedView.class);
+    assertEquals(HttpStatus.CREATED, bare.getStatusCode());
+    assertTrue(!bare.getBody().snapshotReady());
+
+    ResponseEntity<FeedView> filled = http.exchange(
+        "/api/feed",
+        HttpMethod.POST,
+        json(Map.of(
+            "postUrl", "https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A88/",
+            "snapshot", png)),
+        FeedView.class);
+    assertEquals(HttpStatus.CREATED, filled.getStatusCode());
+    assertTrue(filled.getBody().snapshotReady());
   }
 
   @Test

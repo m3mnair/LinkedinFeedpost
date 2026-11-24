@@ -245,7 +245,7 @@ function askBridge(message) {
     const timer = setTimeout(() => {
       pending.delete(requestId);
       resolve({ ok: false, error: attachHelp() });
-    }, 30000);
+    }, 90000);
     pending.set(requestId, (response) => {
       clearTimeout(timer);
       resolve(response || { ok: false, error: attachHelp() });
@@ -378,7 +378,7 @@ function askExtension(message) {
     return Promise.resolve({ ok: false, error: attachHelp() });
   }
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve({ ok: false, error: attachHelp() }), 30000);
+    const timer = setTimeout(() => resolve({ ok: false, error: attachHelp() }), 90000);
     try {
       runtime.sendMessage(extensionId, message, (response) => {
         clearTimeout(timer);
