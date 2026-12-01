@@ -16,16 +16,17 @@
     <div class="brand">
       <p class="eyebrow">Drafting desk</p>
       <h1>LinkedinFeedpost</h1>
-      <p class="lede">Write a LinkedIn post, import one from a PDF, or save the post already open in Chrome. The For you page copies links from your own feed into a grid. You publish drafts yourself.</p>
+      <p class="lede">Write a LinkedIn post, import one from a PDF, or save the post already open in Chrome. For you copies links from your feed. Saved posts copies links from Saved items. You publish drafts yourself.</p>
     </div>
     <nav class="app-nav" aria-label="Sections">
       <a href="/" aria-current="page">Drafts</a>
       <a href="/feed">For you</a>
+      <a href="/saved">Saved posts</a>
       <a class="header-download" th:href="@{/extension/LinkedinFeedpost-{version}.zip(version=${version})}" th:text="'Download LinkedinFeedpost ' + ${version}" th:download="'LinkedinFeedpost-' + ${version} + '.zip'">Download extension</a>
     </nav>
     <div class="status-cluster">
       <span class="browser-pill" id="browser-pill" data-state="starting"><i></i><span id="browser-label">Checking Chrome</span></span>
-      <span th:text="'Version ' + ${version}">Version 1.20.0</span>
+      <span th:text="'Version ' + ${version}">Version 1.21.0</span>
       <span>Port <span id="port-label">8744</span></span>
     </div>
   </header>

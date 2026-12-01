@@ -15,6 +15,7 @@ if (marker && marker.content === chrome.runtime.id) {
       type: data.type,
       token: data.token,
       baseUrl: location.origin,
+      page: data.page === "saved" ? "saved" : "feed",
       first: data.first === true
     }, (response) => {
       const failed = chrome.runtime.lastError;

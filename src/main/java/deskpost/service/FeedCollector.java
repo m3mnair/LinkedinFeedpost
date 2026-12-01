@@ -34,6 +34,8 @@ import org.springframework.stereotype.Service;
 public class FeedCollector {
 
   static final String FEED_URL = "https://www.linkedin.com/feed/foryou/";
+  static final String HOME_URL = "https://www.linkedin.com/feed/";
+  static final String SAVED_POSTS_URL = "https://www.linkedin.com/my-items/saved-posts/";
 
   private static final String CARDS =
       "[data-view-name='feed-full-update'], div[componentkey*='FeedType_MAIN_FEED'], div.feed-shared-update-v2, div[data-urn*='urn:li:activity'], div[data-urn*='urn:li:share'], div[data-urn*='urn:li:ugcPost'], div[data-id*='urn:li:activity'], article";
@@ -42,6 +44,7 @@ public class FeedCollector {
 
   private final boolean enabled;
   private final FeedLinkService links;
+  private final SavedLinkService savedLinks;
   private final CaptureLog journal;
   private final ExecutorService thread = Executors.newSingleThreadExecutor(runnable -> {
     Thread worker = new Thread(runnable, "deskpost-feed");
@@ -56,22 +59,33 @@ public class FeedCollector {
   private volatile boolean headless;
   private volatile String phase;
   private volatile String detail;
+  private volatile String savedPhase;
+  private volatile String savedDetail;
 
-  public FeedCollector(DeskpostProperties properties, FeedLinkService links, CaptureLog journal) {
+  public FeedCollector(DeskpostProperties properties, FeedLinkService links, SavedLinkService savedLinks, CaptureLog journal) {
     this.enabled = properties.isBrowser();
     this.links = links;
+    this.savedLinks = savedLinks;
     this.journal = journal;
     if (enabled) {
       this.phase = "idle";
       this.detail = "Click Start capture when you are ready. You sign in yourself in Chrome.";
+      this.savedPhase = "idle";
+      this.savedDetail = "Click Start capture. LinkedIn opens on the homepage, then Saved items.";
     } else {
       this.phase = "unavailable";
       this.detail = "Collection is off in this run. You can still paste a post link.";
+      this.savedPhase = "unavailable";
+      this.savedDetail = "Collection is off in this run. You can still paste a copied link.";
     }
   }
 
   public FeedStatus status() {
     return new FeedStatus(phase, detail, links.count(), 0);
+  }
+
+  public FeedStatus savedStatus() {
+    return new FeedStatus(savedPhase, savedDetail, savedLinks.count(), 0);
   }
 
   public FeedStatus collect() {
@@ -492,6 +506,357 @@ public class FeedCollector {
       return true;
     }
     return System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null;
+  }
+
+  public FeedStatus collectSaved() {
+    if (!enabled) {
+      throw new RequestProblem(503, "Collection needs Chrome. It is turned off in this run.");
+    }
+    if (!running.compareAndSet(false, true)) {
+      noteSaved("Start capture was clicked again while a capture is already running.");
+      return savedStatus();
+    }
+    stopRequested = false;
+    savedPhase = "starting";
+    noteSaved("Start capture. Opening LinkedIn, then Saved items.");
+    thread.submit(() -> {
+      try {
+        runSaved();
+      } catch (RuntimeException exception) {
+        savedPhase = "failed";
+        String reason = brief(exception);
+        noteSaved(headless
+            ? "Capture failed with no visible window. Choose This browser and load LinkedinFeedpost. " + reason
+            : "Capture failed. Sign in in the Chrome window that opened, then try again. " + reason);
+        log.warn("Saved items collection stopped: {} {}", exception.getClass().getSimpleName(), reason);
+      } finally {
+        running.set(false);
+      }
+    });
+    return savedStatus();
+  }
+
+  public FeedStatus openSaved() {
+    if (!enabled) {
+      throw new RequestProblem(503, "Opening Chrome is turned off in this run.");
+    }
+    if (!running.compareAndSet(false, true)) {
+      return savedStatus();
+    }
+    stopRequested = false;
+    savedPhase = "starting";
+    savedDetail = "Opening Saved items.";
+    thread.submit(() -> {
+      try {
+        openSavedOnly();
+      } catch (RuntimeException exception) {
+        savedPhase = "failed";
+        noteSaved("Chrome could not open Saved items. " + brief(exception));
+        log.warn("Opening Saved items stopped: {}", exception.getClass().getSimpleName());
+      } finally {
+        running.set(false);
+      }
+    });
+    return savedStatus();
+  }
+
+  public FeedStatus stopSaved() {
+    stopRequested = true;
+    savedDetail = "Stopping after the current saved item.";
+    if (!running.get() && "collecting".equals(savedPhase)) {
+      savedPhase = "idle";
+    }
+    return savedStatus();
+  }
+
+  private void openSavedOnly() {
+    Page page = openAt(HOME_URL);
+    if (FeedSignIn.required(page.url(), page.title())) {
+      savedPhase = "needs-login";
+      savedDetail = "Sign in in the Chrome tab. LinkedinFeedpost does not see your password. Then click Start capture.";
+      return;
+    }
+    reachSavedList(page);
+    savedPhase = "idle";
+    savedDetail = "Saved items is open. Click Start capture to copy each link.";
+  }
+
+  private void runSaved() {
+    Page page = openAt(HOME_URL);
+    noteSaved("Chrome is on " + clip(page.url()) + ". Title: " + clip(page.title()) + ".");
+    if (FeedSignIn.required(page.url(), page.title())) {
+      savedPhase = "needs-login";
+      noteSaved(headless
+          ? "Capture has no visible window, so you cannot sign in there. Choose This browser and load LinkedinFeedpost."
+          : "Sign in in the Chrome window that opened. The password stays in Chrome. Then click Start capture.");
+      return;
+    }
+    String opened = reachSavedList(page);
+    savedPhase = "collecting";
+    int saved = savedLinks.count();
+    noteSaved("Reading saved posts and articles. " + saved + " already in the grid.");
+    boolean articlesDone = opened.toLowerCase().contains("articles");
+    Set<String> copied = new HashSet<>();
+    Map<String, Integer> failed = new HashMap<>();
+    int staleScrolls = 0;
+    while (!stopRequested) {
+      int marked = markSavedCards(page);
+      Locator posts = page.locator("[data-deskpost-saved]");
+      int count = marked;
+      noteSaved("Cards on screen: " + count + ". Saved so far: " + saved + ".");
+      boolean added = false;
+      for (int index = 0; index < count && !stopRequested; index++) {
+        Locator post = posts.nth(index);
+        String marker = "saved:" + post.getAttribute("data-deskpost-saved");
+        if (copied.contains(marker)) {
+          continue;
+        }
+        if (copySaved(page, post)) {
+          copied.add(marker);
+          saved = savedLinks.count();
+          added = true;
+          savedDetail = "Copied " + saved + ".";
+        } else {
+          int fails = failed.merge(marker, 1, Integer::sum);
+          if (fails >= 4) {
+            copied.add(marker);
+            noteSaved("Could not copy a saved item that stayed on screen.");
+          } else {
+            added = true;
+          }
+        }
+      }
+      if (!added) {
+        staleScrolls++;
+      } else {
+        staleScrolls = 0;
+      }
+      if (staleScrolls >= 8) {
+        if (!articlesDone) {
+          articlesDone = true;
+          String articles = clickText(page, "^Saved articles$");
+          if (!articles.isBlank()) {
+            noteSaved("Clicked " + articles + ".");
+            staleScrolls = 0;
+            copied.clear();
+            failed.clear();
+            page.waitForTimeout(1_500);
+            continue;
+          }
+        }
+        break;
+      }
+      page.evaluate("""
+          (() => {
+            const distance = Math.max(700, window.innerHeight - 120);
+            const boxes = [document.scrollingElement, document.querySelector('main')];
+            for (const box of boxes) {
+              if (!box) continue;
+              box.scrollTop = (box.scrollTop || 0) + distance;
+            }
+            window.scrollBy(0, distance);
+          })()
+          """);
+      page.waitForTimeout(2_000);
+    }
+    if (stopRequested) {
+      savedPhase = "idle";
+      noteSaved("Stopped at " + savedLinks.count() + " copied saved items.");
+      return;
+    }
+    savedPhase = "done";
+    noteSaved(saved == 0
+        ? "No saved links were copied. Stay signed in, open Saved items, and try again."
+        : "Copied " + saved + " saved items.");
+  }
+
+  private String reachSavedList(Page page) {
+    String saved = clickText(page, "^Saved items$");
+    if (saved.isBlank()) {
+      page.navigate(
+          SAVED_POSTS_URL,
+          new Page.NavigateOptions().setTimeout(30_000).setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+      noteSaved("Saved items was not on the left pane. Opened the saved posts page directly.");
+    } else {
+      noteSaved("Clicked Saved items.");
+      page.waitForTimeout(2_000);
+    }
+    String list = clickText(page, "^Saved posts and articles$");
+    if (list.isBlank()) {
+      list = clickText(page, "^Saved posts$");
+    }
+    if (!list.isBlank()) {
+      noteSaved("Clicked " + list + ".");
+      page.waitForTimeout(1_500);
+    }
+    return list;
+  }
+
+  private boolean copySaved(Page page, Locator post) {
+    try {
+      post.scrollIntoViewIfNeeded();
+    } catch (RuntimeException ignored) {
+      // A card that is still laying out can still have a menu.
+    }
+    byte[] png = null;
+    try {
+      png = post.screenshot();
+    } catch (RuntimeException ignored) {
+      // The row is still useful without a picture.
+    }
+    String url = copySavedLink(page, post);
+    dismiss(page);
+    if (url == null) {
+      return false;
+    }
+    try {
+      savedLinks.add(url, png);
+      journal.event("Saved item " + clip(url));
+      return true;
+    } catch (RequestProblem problem) {
+      return false;
+    }
+  }
+
+  private String copySavedLink(Page page, Locator post) {
+    String token = "saved" + System.nanoTime();
+    try {
+      post.evaluate("(node, value) => node.setAttribute('data-deskpost-token', value)", token);
+    } catch (RuntimeException exception) {
+      return savedPermalink(post);
+    }
+    String copied = null;
+    try {
+      Object value = page.evaluate(
+          """
+          async (token) => {
+            const card = document.querySelector('[data-deskpost-token="' + String(token).replace(/[^A-Za-z0-9_-]/g, '') + '"]');
+            if (!card) return '';
+            const menu = card.querySelector("button[aria-label*='More' i], button[aria-label*='control menu' i], button[aria-label*='actions' i], [data-view-name='feed-control-menu']");
+            if (!menu) return '';
+            let copied = '';
+            const clipboard = navigator.clipboard;
+            const original = clipboard && clipboard.writeText;
+            if (clipboard && original) {
+              clipboard.writeText = function (text) {
+                copied = String(text || '');
+                return original.call(clipboard, text);
+              };
+            }
+            const onCopy = (event) => {
+              try {
+                const text = event.clipboardData && event.clipboardData.getData('text/plain');
+                if (text) copied = text;
+              } catch (error) {
+                copied = copied || '';
+              }
+            };
+            document.addEventListener('copy', onCopy, true);
+            menu.click();
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            const nodes = document.querySelectorAll("[role='menuitem'], button, a, span");
+            let item = null;
+            for (const node of nodes) {
+              const text = (node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim();
+              if (/^copy link\\b/i.test(text)) {
+                item = node;
+                break;
+              }
+            }
+            if (item) item.click();
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            document.removeEventListener('copy', onCopy, true);
+            if (clipboard && original) clipboard.writeText = original;
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            const dialog = document.querySelector("div[role='dialog'] input, input[aria-label*='link' i]");
+            return (dialog && dialog.value) || copied || '';
+          }
+          """,
+          token);
+      copied = value == null ? null : deskpost.Links.savedLink(String.valueOf(value));
+    } catch (RuntimeException exception) {
+      dismiss(page);
+    }
+    if (copied != null) {
+      return copied;
+    }
+    return savedPermalink(post);
+  }
+
+  private static String savedPermalink(Locator post) {
+    Locator link = post.locator("a[href*='/feed/update/'], a[href*='/posts/'], a[href*='/pulse/'], a[href*='lnkd.in'], a[href^='https://']");
+    if (link.count() == 0) {
+      return null;
+    }
+    return deskpost.Links.savedLink(link.first().getAttribute("href"));
+  }
+
+  private int markSavedCards(Page page) {
+    Object count = page.evaluate("""
+        () => {
+          document.querySelectorAll('[data-deskpost-saved]').forEach((node) => node.removeAttribute('data-deskpost-saved'));
+          const buttons = [...document.querySelectorAll("button, [role='button'], [data-view-name='feed-control-menu']")];
+          const menus = buttons.filter((button) => {
+            const label = ((button.getAttribute('aria-label') || '') + ' ' + (button.innerText || '')).replace(/\\s+/g, ' ').trim();
+            return /more|control menu|actions/i.test(label);
+          });
+          const used = new Set();
+          let index = 0;
+          for (const menu of menus) {
+            let node = menu;
+            for (let step = 0; step < 8 && node.parentElement; step++) {
+              node = node.parentElement;
+              if (node.offsetHeight > 100) break;
+            }
+            if (used.has(node)) continue;
+            used.add(node);
+            index += 1;
+            node.setAttribute('data-deskpost-saved', String(index));
+          }
+          return index;
+        }
+        """);
+    return count instanceof Number number ? number.intValue() : 0;
+  }
+
+  private String clickText(Page page, String pattern) {
+    Object clicked = page.evaluate(
+        """
+        (pattern) => {
+          const re = new RegExp(pattern, 'i');
+          const nodes = document.querySelectorAll('a, button, [role="link"], [role="button"]');
+          for (const node of nodes) {
+            const text = (node.innerText || node.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim();
+            if (!text || text.length > 80 || !re.test(text)) continue;
+            node.click();
+            return text;
+          }
+          return '';
+        }
+        """,
+        pattern);
+    return clicked == null ? "" : String.valueOf(clicked);
+  }
+
+  private Page openAt(String url) {
+    ensureBrowser();
+    Page page = tabInOpenChrome();
+    page.setDefaultTimeout(8_000);
+    page.navigate(
+        url,
+        new Page.NavigateOptions().setTimeout(30_000).setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+    try {
+      page.bringToFront();
+    } catch (RuntimeException ignored) {
+      // The page is still usable when the window cannot be raised.
+    }
+    page.waitForTimeout(1_200);
+    return page;
+  }
+
+  private void noteSaved(String message) {
+    savedDetail = message;
+    journal.event(message);
   }
 
   @PreDestroy

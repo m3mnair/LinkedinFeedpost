@@ -36,6 +36,12 @@ public class PageController {
     return "feed";
   }
 
+  @GetMapping({"/saved", "/saved/"})
+  public String saved(HttpServletRequest request, HttpServletResponse response, Model model) {
+    remember(request, response, model);
+    return "saved";
+  }
+
   private void remember(HttpServletRequest request, HttpServletResponse response, Model model) {
     model.addAttribute("token", tokens.token());
     model.addAttribute("version", releases.version());

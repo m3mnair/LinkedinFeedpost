@@ -11,6 +11,9 @@ let quietScrolls = 0;
 let lastFeedHeight = 0;
 let lastFeedCount = 0;
 const stepMisses = new Map();
+let stepKind = "feed";
+let stepArticlesDone = false;
+let stepOpenNote = "";
 
 function fromThisDesk(url) {
   try {
@@ -44,8 +47,9 @@ function handleDeskMessage(message, sendResponse) {
     sendResponse({ ok: true });
     return;
   }
-  if (message.type === "open-foryou") {
-    openFeedTab()
+  if (message.type === "open-foryou" || message.type === "open-saved") {
+    const open = message.type === "open-saved" ? openSavedTab() : openFeedTab();
+    open
       .then(() => sendResponse({ ok: true, attached: true }))
       .catch(() => sendResponse({ ok: false }));
     return true;
@@ -154,15 +158,19 @@ async function showConnection() {
   return state;
 }
 
-function openFeedTab() {
+function openUrl(url) {
   return chrome.windows.getLastFocused({ windowTypes: ["normal"] }).then((win) => {
     if (win && typeof win.id === "number") {
-      return chrome.tabs.create({ windowId: win.id, url: FEED_URL, active: true });
+      return chrome.tabs.create({ windowId: win.id, url, active: true });
     }
-    return chrome.windows.create({ url: FEED_URL, focused: true, type: "normal" }).then((created) => {
+    return chrome.windows.create({ url, focused: true, type: "normal" }).then((created) => {
       return created && created.tabs && created.tabs[0];
     });
   });
+}
+
+function openFeedTab() {
+  return openUrl(FEED_URL);
 }
 
 function delay(ms) {
@@ -276,6 +284,110 @@ function readVisiblePosts() {
   return { needsLogin: false, items, title, url: location.href, atEnd, height };
 }
 
+function readSavedCards() {
+  const path = location.pathname || "";
+  const title = document.title || "";
+  const login = path.startsWith("/login")
+    || path.startsWith("/authwall")
+    || path.startsWith("/checkpoint")
+    || path.startsWith("/uas/")
+    || /sign in|join linkedin/i.test(title);
+  if (login) return { needsLogin: true, items: [], title, url: location.href };
+  const buttons = Array.from(document.querySelectorAll("button, [role='button'], [data-view-name='feed-control-menu']"));
+  const menus = buttons.filter((button) => {
+    const label = ((button.getAttribute("aria-label") || "") + " " + (button.innerText || "")).replace(/\s+/g, " ").trim();
+    return /more|control menu|actions/i.test(label);
+  });
+  const cards = [];
+  const used = new Set();
+  menus.forEach((menu) => {
+    let node = menu;
+    for (let step = 0; step < 8 && node.parentElement; step++) {
+      node = node.parentElement;
+      if (node.offsetHeight > 100) break;
+    }
+    if (used.has(node)) return;
+    used.add(node);
+    cards.push(node);
+  });
+  const items = [];
+  const seen = new Set();
+  cards.forEach((card) => {
+    const html = card.outerHTML || "";
+    const urn = html.match(/urn:li:(?:activity|share|ugcPost):\d{6,}|urn:li:groupPost:\d+-\d{6,}/);
+    const anchor = card.querySelector && card.querySelector("a[href*='/feed/update/'], a[href*='/posts/'], a[href*='/pulse/'], a[href*='lnkd.in']");
+    let url = anchor && anchor.href ? anchor.href : "";
+    if (!url && urn) url = "https://www.linkedin.com/feed/update/" + urn[0] + "/";
+    if (url && seen.has(url)) return;
+    if (url) seen.add(url);
+    const rawToken = card.getAttribute("componentkey") || card.getAttribute("data-urn") || "saved";
+    const token = (String(rawToken).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) || "saved") + "-" + items.length;
+    if (card.setAttribute) card.setAttribute("data-deskpost-token", token);
+    items.push({ url, token });
+  });
+  const pageText = document.body ? document.body.innerText : "";
+  const tail = pageText.slice(-1500);
+  const atEnd = /no saved (posts|articles|items)|you haven.?t saved|nothing saved yet/i.test(tail);
+  const height = (document.scrollingElement && document.scrollingElement.scrollHeight)
+    || document.documentElement.scrollHeight
+    || 0;
+  return { needsLogin: false, items, title, url: location.href, atEnd, height };
+}
+
+function copySavedLink(token) {
+  const card = document.querySelector('[data-deskpost-token="' + token + '"]');
+  if (!card) return "";
+  const menu = card.querySelector("button[aria-label*='More' i], button[aria-label*='control menu' i], button[aria-label*='actions' i], [data-view-name='feed-control-menu']");
+  if (!menu) return "";
+  return new Promise((resolve) => {
+    let copied = "";
+    const clipboard = navigator.clipboard;
+    const original = clipboard && clipboard.writeText;
+    if (clipboard && original) {
+      clipboard.writeText = function (text) {
+        copied = String(text || "");
+        return original.call(clipboard, text);
+      };
+    }
+    const onCopy = (event) => {
+      try {
+        const text = event.clipboardData && (event.clipboardData.getData("text/plain") || event.clipboardData.getData("text"));
+        if (text) copied = text;
+      } catch (error) {
+        copied = copied || "";
+      }
+    };
+    document.addEventListener("copy", onCopy, true);
+    const finish = (value) => {
+      document.removeEventListener("copy", onCopy, true);
+      if (clipboard && original) clipboard.writeText = original;
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      resolve(value || copied || "");
+    };
+    menu.click();
+    window.setTimeout(() => {
+      const nodes = document.querySelectorAll("[role='menuitem'], button, a, span");
+      let item = null;
+      for (const node of nodes) {
+        const text = (node.innerText || node.textContent || "").replace(/\s+/g, " ").trim();
+        if (/^copy link\b/i.test(text)) {
+          item = node;
+          break;
+        }
+      }
+      if (!item) {
+        finish("");
+        return;
+      }
+      item.click();
+      window.setTimeout(() => {
+        const dialog = document.querySelector("div[role='dialog'] input, input[aria-label*='link' i]");
+        finish((dialog && dialog.value) || copied || "");
+      }, 600);
+    }, 400);
+  });
+}
+
 function copyLinkFromCard(token) {
   const card = document.querySelector('[data-deskpost-token="' + token + '"]');
   if (!card) return "";
@@ -331,16 +443,91 @@ function copyLinkFromCard(token) {
 }
 
 function linkedInPostUrl(raw) {
-  const match = String(raw || "").match(/https:\/\/(?:www\.)?linkedin\.com\/[^\s)"]+/i);
+  const match = String(raw || "").match(/https:\/\/(?:(?:www\.)?linkedin\.com|lnkd\.in)\/[^\s)"]+/i);
   if (!match) return "";
   try {
     const url = new URL(match[0]);
     const host = url.hostname.toLowerCase();
-    if (host !== "linkedin.com" && host !== "www.linkedin.com" && !host.endsWith(".linkedin.com")) return "";
+    const linkedin = host === "linkedin.com" || host === "www.linkedin.com" || host.endsWith(".linkedin.com");
+    const shortener = host === "lnkd.in" || host.endsWith(".lnkd.in");
+    if (!linkedin && !shortener) return "";
     return url.toString();
   } catch {
     return "";
   }
+}
+
+function savedItemUrl(raw) {
+  const linkedin = linkedInPostUrl(raw);
+  if (linkedin) {
+    try {
+      const path = new URL(linkedin).pathname.toLowerCase();
+      if (path === "/" || path === "/feed" || path === "/feed/" || path.startsWith("/my-items") || path.startsWith("/login")) return "";
+    } catch {
+      return "";
+    }
+    return linkedin;
+  }
+  const match = String(raw || "").match(/https:\/\/[^\s)"]+/i);
+  if (!match) return "";
+  try {
+    const url = new URL(match[0]);
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
+function clickControl(patternSource) {
+  let pattern;
+  try {
+    pattern = new RegExp(patternSource, "i");
+  } catch {
+    return "";
+  }
+  const nodes = document.querySelectorAll("a, button, [role='link'], [role='button']");
+  for (const node of nodes) {
+    const text = (node.innerText || node.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+    if (!text || text.length > 80 || !pattern.test(text)) continue;
+    node.click();
+    return text;
+  }
+  return "";
+}
+
+async function runClick(tabId, pattern) {
+  const result = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: clickControl,
+    args: [pattern]
+  });
+  return (result && result[0] && result[0].result) || "";
+}
+
+async function openSavedTab() {
+  const tab = await openUrl("https://www.linkedin.com/feed/");
+  if (!tab || !tab.id) return tab;
+  await waitForLoad(tab.id);
+  await delay(1800);
+  const notes = [];
+  const saved = await runClick(tab.id, "^Saved items$");
+  if (!saved) {
+    notes.push("Saved items was not on the left pane. Opened the saved posts page directly.");
+    await chrome.tabs.update(tab.id, { url: "https://www.linkedin.com/my-items/saved-posts/", active: true });
+    await waitForLoad(tab.id);
+    await delay(1500);
+  } else {
+    notes.push("Clicked " + saved + ".");
+    await delay(2000);
+  }
+  let list = await runClick(tab.id, "^Saved posts and articles$");
+  if (!list) list = await runClick(tab.id, "^Saved posts$");
+  if (list) notes.push("Clicked " + list + ".");
+  if (list && /articles/i.test(list)) stepArticlesDone = true;
+  stepOpenNote = notes.join(" ");
+  await delay(1500);
+  return tab;
 }
 
 function focusPost(index) {
@@ -350,9 +537,9 @@ function focusPost(index) {
   return true;
 }
 
-async function savePost(origin, token, postUrl, dataUrl) {
+async function savePost(origin, token, postUrl, dataUrl, apiRoot) {
   const snapshot = typeof dataUrl === "string" && dataUrl.includes(",") ? dataUrl.split(",")[1] : "";
-  const response = await fetch(origin + "/api/feed", {
+  const response = await fetch(origin + (apiRoot || "/api/feed"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -426,9 +613,9 @@ async function capturePost(postUrl) {
   return shrinkSnapshot(shot);
 }
 
-async function report(origin, token, message) {
+async function report(origin, token, message, apiRoot) {
   try {
-    await fetch(origin + "/api/feed/log", {
+    await fetch(origin + (apiRoot ? apiRoot + "/log" : "/api/feed/log"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -456,6 +643,10 @@ async function captureStep(message) {
     return { ok: false, error: "LinkedinFeedpost did not send a local key. Reload this page and try again." };
   }
   const { origin, token } = args;
+  const savedPage = message && message.page === "saved";
+  const apiRoot = savedPage ? "/api/saved" : "/api/feed";
+  const parseUrl = savedPage ? savedItemUrl : linkedInPostUrl;
+  const place = savedPage ? "Saved items" : "For you";
   if (message && message.first) {
     stepSeen = new Set();
     stepSaved = 0;
@@ -465,49 +656,61 @@ async function captureStep(message) {
     lastFeedHeight = 0;
     lastFeedCount = 0;
     stepMisses.clear();
+    stepKind = savedPage ? "saved" : "feed";
+    stepArticlesDone = false;
+    stepOpenNote = "";
     stopCapture = false;
-    await report(origin, token, "LinkedinFeedpost received Start capture in this Chrome.");
-    const tab = await openFeedTab();
+    await report(origin, token, savedPage
+      ? "LinkedinFeedpost received Start capture for Saved items."
+      : "LinkedinFeedpost received Start capture in this Chrome.", apiRoot);
+    const tab = savedPage ? await openSavedTab() : await openFeedTab();
     stepTabId = tab && tab.id;
     stepWindowId = tab && tab.windowId;
     if (!stepTabId) {
-      await report(origin, token, "LinkedinFeedpost could not open a For you tab.");
-      return { ok: false, error: "Could not open For you in this Chrome." };
+      await report(origin, token, "LinkedinFeedpost could not open a " + place + " tab.", apiRoot);
+      return { ok: false, error: "Could not open " + place + " in this Chrome." };
     }
-    await report(origin, token, "LinkedinFeedpost opened For you in a tab and is waiting for it to load.");
+    await report(origin, token, savedPage
+      ? (stepOpenNote || "LinkedinFeedpost clicked Saved items, then Saved posts and articles.")
+      : "LinkedinFeedpost opened For you in a tab and is waiting for it to load.", apiRoot);
     await waitForLoad(stepTabId);
     await delay(2000);
   }
   if (!stepTabId) {
-    return { ok: false, error: "Click Start capture again. The For you tab is not open." };
+    return { ok: false, error: "Click Start capture again. The " + place + " tab is not open." };
   }
   if (stopCapture) {
     const detail = `Stopped at ${stepSaved} copied posts.`;
-    await report(origin, token, detail);
+    await report(origin, token, detail, apiRoot);
     return { ok: true, done: true, saved: stepSaved, added: 0, detail };
   }
   let page = null;
   for (let attempt = 0; attempt < 4; attempt++) {
-    const read = await chrome.scripting.executeScript({ target: { tabId: stepTabId }, func: readVisiblePosts });
+    const read = await chrome.scripting.executeScript({
+      target: { tabId: stepTabId },
+      func: savedPage ? readSavedCards : readVisiblePosts
+    });
     page = read && read[0] && read[0].result;
     if (!page) break;
     if (page.needsLogin || (page.items && page.items.length)) break;
     await delay(1000);
   }
   if (!page) {
-    await report(origin, token, "LinkedinFeedpost could not read the For you tab.");
-    return { ok: false, error: "Could not read the For you tab." };
+    await report(origin, token, "LinkedinFeedpost could not read the " + place + " tab.", apiRoot);
+    return { ok: false, error: "Could not read the " + place + " tab." };
   }
   const visible = (page.items && page.items.length) || 0;
   const where = (page.title || "LinkedIn") + " " + (page.url || "");
-  const noteLine = "LinkedinFeedpost found " + visible + " links in the feed. Saved " + stepSaved + ". " + where;
+  const noteLine = savedPage
+    ? "LinkedinFeedpost found " + visible + " saved items. Copied " + stepSaved + ". " + where
+    : "LinkedinFeedpost found " + visible + " links in the feed. Saved " + stepSaved + ". " + where;
   if (noteLine !== stepNoted) {
     stepNoted = noteLine;
-    await report(origin, token, noteLine);
+    await report(origin, token, noteLine, apiRoot);
   }
   if (page.needsLogin) {
     const detail = "Sign in on the LinkedIn tab in this Chrome. The password stays in Chrome. Then click Start capture.";
-    await report(origin, token, detail);
+    await report(origin, token, detail, apiRoot);
     return { ok: true, done: true, saved: stepSaved, added: 0, detail };
   }
   let added = 0;
@@ -515,7 +718,7 @@ async function captureStep(message) {
   for (const item of page.items || []) {
     if (stopCapture || added >= 4) break;
     if (!item) continue;
-    let postUrl = linkedInPostUrl(item.url);
+    let postUrl = savedPage ? "" : parseUrl(item.url);
     if (!postUrl && item.token && !stepSeen.has("token:" + item.token)) {
       if (copies >= 4) continue;
       copies += 1;
@@ -523,18 +726,21 @@ async function captureStep(message) {
       const copied = await chrome.scripting.executeScript({
         target: { tabId: stepTabId },
         world: "MAIN",
-        func: copyLinkFromCard,
+        func: savedPage ? copySavedLink : copyLinkFromCard,
         args: [item.token]
       });
-      postUrl = linkedInPostUrl(copied && copied[0] && copied[0].result);
+      postUrl = parseUrl(copied && copied[0] && copied[0].result);
       if (!postUrl) {
         const key = "miss:" + item.token;
         const count = (stepMisses.get(key) || 0) + 1;
         stepMisses.set(key, count);
-        await report(origin, token, "A post is on screen, and Copy link to post did not return a link.");
+        await report(origin, token, savedPage
+          ? "A saved item is on screen, and Copy link did not return a link."
+          : "A post is on screen, and Copy link to post did not return a link.", apiRoot);
         if (count >= 6) stepSeen.add("token:" + item.token);
       }
     }
+    if (!postUrl) postUrl = parseUrl(item.url);
     if (!postUrl || stepSeen.has(postUrl)) {
       if (postUrl && item.token) stepSeen.add("token:" + item.token);
       continue;
@@ -546,8 +752,8 @@ async function captureStep(message) {
     } catch {
       dataUrl = "";
     }
-    let outcome = await savePost(origin, token, item.url, dataUrl);
-    if (outcome === "skip" && dataUrl) outcome = await savePost(origin, token, item.url, "");
+    let outcome = await savePost(origin, token, item.url, dataUrl, apiRoot);
+    if (outcome === "skip" && dataUrl) outcome = await savePost(origin, token, item.url, "", apiRoot);
     if (outcome === "duplicate" || outcome === "saved" || outcome === "link") {
       stepSeen.add(postUrl);
       if (item.token) stepSeen.add("token:" + item.token);
@@ -557,14 +763,15 @@ async function captureStep(message) {
       added += 1;
       await report(origin, token, outcome === "saved"
         ? "Saved " + item.url
-        : "Saved the link. No snapshot. " + item.url);
+        : "Saved the link. No snapshot. " + item.url, apiRoot);
     }
   }
   const waiting = (page.items || []).some((item) => {
     if (!item) return false;
-    const url = linkedInPostUrl(item.url);
+    if (item.token && stepSeen.has("token:" + item.token)) return false;
+    const url = parseUrl(item.url);
     if (url) return !stepSeen.has(url);
-    return item.token && !stepSeen.has("token:" + item.token);
+    return !!item.token;
   });
   if (waiting) {
     return {
@@ -572,13 +779,35 @@ async function captureStep(message) {
       done: false,
       saved: stepSaved,
       added,
-      detail: `Saved ${stepSaved}. More links from this feed are still waiting.`
+      detail: savedPage
+        ? `Copied ${stepSaved}. More saved items are still waiting.`
+        : `Saved ${stepSaved}. More links from this feed are still waiting.`
     };
   }
   const height = page.height || 0;
   if (page.atEnd || (quietScrolls >= 5 && height > 0 && height === lastFeedHeight && visible === lastFeedCount)) {
-    const detail = `Copied ${stepSaved} posts. No further posts loaded.`;
-    await report(origin, token, detail);
+    if (savedPage && !stepArticlesDone) {
+      stepArticlesDone = true;
+      const articles = await runClick(stepTabId, "^Saved articles$");
+      if (articles) {
+        quietScrolls = 0;
+        lastFeedHeight = 0;
+        lastFeedCount = -1;
+        await report(origin, token, "Clicked " + articles + ".", apiRoot);
+        await delay(2000);
+        return {
+          ok: true,
+          done: false,
+          saved: stepSaved,
+          added,
+          detail: `Copied ${stepSaved}. Opening saved articles.`
+        };
+      }
+    }
+    const detail = savedPage
+      ? `Copied ${stepSaved} saved items. No further items loaded.`
+      : `Copied ${stepSaved} posts. No further posts loaded.`;
+    await report(origin, token, detail, apiRoot);
     return { ok: true, done: true, saved: stepSaved, added, detail };
   }
   if (height === lastFeedHeight && visible === lastFeedCount) quietScrolls += 1;
@@ -618,7 +847,9 @@ async function captureStep(message) {
     done: false,
     saved: stepSaved,
     added,
-    detail: `Saved ${stepSaved}. Looking for the next posts.`
+    detail: savedPage
+      ? `Copied ${stepSaved}. Looking for the next saved items.`
+      : `Saved ${stepSaved}. Looking for the next posts.`
   };
 }
 

@@ -33,22 +33,22 @@ class ExtensionDownloadTest {
   void pagesOfferOnlyTheCurrentExtension() {
     ResponseEntity<String> drafts = http.getForEntity("/", String.class);
     assertEquals(HttpStatus.OK, drafts.getStatusCode());
-    assertTrue(drafts.getBody().contains("Download LinkedinFeedpost 1.20.0"));
+    assertTrue(drafts.getBody().contains("Download LinkedinFeedpost 1.21.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.2.0"));
     assertFalse(drafts.getBody().contains("Download extension 1.0.0"));
-    assertTrue(drafts.getBody().contains("LinkedinFeedpost-1.20.0.zip"));
+    assertTrue(drafts.getBody().contains("LinkedinFeedpost-1.21.0.zip"));
     assertFalse(drafts.getBody().contains("deskpost-extension"));
-    assertTrue(drafts.getBody().contains("Version 1.20.0"));
+    assertTrue(drafts.getBody().contains("Version 1.21.0"));
 
     ResponseEntity<String> feed = http.getForEntity("/feed", String.class);
     assertEquals(HttpStatus.OK, feed.getStatusCode());
-    assertTrue(feed.getBody().contains("Download LinkedinFeedpost 1.20.0"));
-    assertTrue(feed.getBody().contains("LinkedinFeedpost-1.20.0.zip"));
+    assertTrue(feed.getBody().contains("Download LinkedinFeedpost 1.21.0"));
+    assertTrue(feed.getBody().contains("LinkedinFeedpost-1.21.0.zip"));
     assertFalse(feed.getBody().contains("deskpost-extension"));
     assertFalse(feed.getBody().contains("Download extension 1.2.0"));
-    assertTrue(feed.getBody().contains("Version 1.20.0"));
-    assertTrue(feed.getBody().contains("/js/feed.js?v=1.20.0"));
-    assertTrue(feed.getBody().contains("/css/app.css?v=1.20.0"));
+    assertTrue(feed.getBody().contains("Version 1.21.0"));
+    assertTrue(feed.getBody().contains("/js/feed.js?v=1.21.0"));
+    assertTrue(feed.getBody().contains("/css/app.css?v=1.21.0"));
     assertTrue(feed.getBody().contains("Checking whether the extension is connected."));
     assertTrue(feed.getBody().contains("Capture log"));
     assertTrue(feed.getBody().contains("data/capture.log"));
@@ -58,11 +58,21 @@ class ExtensionDownloadTest {
     assertTrue(feed.getBody().contains(">Server</option>"));
     assertTrue(feed.getBody().contains(">This browser</option>"));
     assertTrue(feed.getBody().contains("nnpmoebhbdllhjacmlmaccgegbgogafh"));
+    assertTrue(feed.getBody().contains("Saved posts"));
+
+    ResponseEntity<String> saved = http.getForEntity("/saved", String.class);
+    assertEquals(HttpStatus.OK, saved.getStatusCode());
+    assertTrue(saved.getBody().contains("Saved posts"));
+    assertTrue(saved.getBody().contains("Saved items"));
+    assertTrue(saved.getBody().contains("Saved posts and articles"));
+    assertTrue(saved.getBody().contains("three dots"));
+    assertTrue(saved.getBody().contains("Version 1.21.0"));
+    assertTrue(saved.getBody().contains("/js/feed.js?v=1.21.0"));
   }
 
   @Test
   void eachReleaseDownloadsAZipStampedWithThatVersion() throws Exception {
-    assertZip("1.20.0");
+    assertZip("1.21.0");
 
     ResponseEntity<String> older = http.getForEntity("/extension/deskpost-extension-1.2.0.zip", String.class);
     assertEquals(HttpStatus.NOT_FOUND, older.getStatusCode());
@@ -110,7 +120,7 @@ class ExtensionDownloadTest {
     assertEquals(version, tree.path("version").asText());
     assertEquals("LinkedinFeedpost", tree.path("name").asText());
     assertTrue(notes.contains("version " + version));
-    if ("1.20.0".equals(version)) {
+    if ("1.21.0".equals(version)) {
       assertEquals("background.js", tree.path("background").path("service_worker").asText());
       assertTrue(tree.path("externally_connectable").path("matches").toString().contains("http://localhost/*"));
       assertTrue(tree.path("content_scripts").toString().contains("content.js"));
@@ -129,6 +139,10 @@ class ExtensionDownloadTest {
       assertTrue(background.contains("setBadgeText"));
       assertTrue(background.contains("Connected to LinkedinFeedpost on this computer."));
       assertTrue(background.contains("/api/feed/log"));
+      assertTrue(background.contains("Saved items"));
+      assertTrue(background.contains("Saved posts and articles"));
+      assertTrue(background.contains("copySavedLink"));
+      assertTrue(background.contains("/api/saved"));
       assertTrue(notes.contains("LinkedinFeedpost"));
       assertTrue(background.contains("Not connected."));
       assertTrue(popup.contains("Not connected."));

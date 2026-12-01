@@ -41,7 +41,7 @@ public class TokenAuthFilter extends OncePerRequestFilter {
       writeJson(response, 401, "Missing or invalid local key.");
       return;
     }
-    if (isWrite(request) && !path.equals("/api/feed/log") && !writes.allow(System.currentTimeMillis())) {
+    if (isWrite(request) && !path.equals("/api/feed/log") && !path.equals("/api/saved/log") && !writes.allow(System.currentTimeMillis())) {
       writeJson(response, 429, "Too many saves. Wait a minute and try again.");
       return;
     }

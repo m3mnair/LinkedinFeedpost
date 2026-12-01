@@ -134,6 +134,47 @@ class FeedApiTest {
   }
 
   @Test
+  void savedGridStaysSeparateFromForYou() {
+    ResponseEntity<FeedView> pulse = http.exchange(
+        "/api/saved",
+        HttpMethod.POST,
+        json(Map.of("postUrl", "https://www.linkedin.com/pulse/saved-article-example")),
+        FeedView.class);
+    assertEquals(HttpStatus.CREATED, pulse.getStatusCode());
+
+    ResponseEntity<FeedView> article = http.exchange(
+        "/api/saved",
+        HttpMethod.POST,
+        json(Map.of("postUrl", "Copy link https://example.com/article-from-saved")),
+        FeedView.class);
+    assertEquals(HttpStatus.CREATED, article.getStatusCode());
+    assertEquals("https://example.com/article-from-saved", article.getBody().postUrl());
+
+    ResponseEntity<List<FeedView>> feed = http.exchange(
+        "/api/feed",
+        HttpMethod.GET,
+        new HttpEntity<>(headers()),
+        new ParameterizedTypeReference<>() {});
+    assertEquals(HttpStatus.OK, feed.getStatusCode());
+    assertTrue(feed.getBody().stream().noneMatch(row -> row.postUrl().contains("example.com")));
+    assertTrue(feed.getBody().stream().noneMatch(row -> row.postUrl().contains("saved-article-example")));
+
+    ResponseEntity<String> duplicate = http.exchange(
+        "/api/saved",
+        HttpMethod.POST,
+        json(Map.of("postUrl", "https://example.com/article-from-saved")),
+        String.class);
+    assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode());
+
+    ResponseEntity<String> rejected = http.exchange(
+        "/api/saved",
+        HttpMethod.POST,
+        json(Map.of("postUrl", "not a link")),
+        String.class);
+    assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
+  }
+
+  @Test
   void collectionStaysOffWhenTheBrowserIsDisabled() {
     ResponseEntity<String> response = http.exchange(
         "/api/feed/collect",
@@ -148,6 +189,13 @@ class FeedApiTest {
         new HttpEntity<>(headers()),
         String.class);
     assertEquals(HttpStatus.SERVICE_UNAVAILABLE, open.getStatusCode());
+
+    ResponseEntity<String> saved = http.exchange(
+        "/api/saved/collect",
+        HttpMethod.POST,
+        new HttpEntity<>(headers()),
+        String.class);
+    assertEquals(HttpStatus.SERVICE_UNAVAILABLE, saved.getStatusCode());
   }
 
   private HttpEntity<Map<String, Object>> json(Map<String, Object> payload) {

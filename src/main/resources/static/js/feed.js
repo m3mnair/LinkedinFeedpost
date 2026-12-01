@@ -2,7 +2,10 @@ const tokenMeta = document.querySelector('meta[name="deskpost-token"]');
 const extensionMeta = document.querySelector('meta[name="linkedinfeedpost-extension-id"]');
 const token = tokenMeta ? tokenMeta.content : "";
 const extensionId = extensionMeta ? extensionMeta.content : "";
-const FEED_URL = "https://www.linkedin.com/feed/foryou/";
+const capturePage = (document.querySelector('meta[name="deskpost-capture"]') || {}).content === "saved" ? "saved" : "feed";
+const apiRoot = capturePage === "saved" ? "/api/saved" : "/api/feed";
+const placeName = capturePage === "saved" ? "Saved items" : "For you";
+const FEED_URL = capturePage === "saved" ? "https://www.linkedin.com/feed/" : "https://www.linkedin.com/feed/foryou/";
 const $ = (id) => document.getElementById(id);
 
 const state = {
@@ -126,7 +129,7 @@ function render(rows) {
       const image = document.createElement("img");
       image.className = "shot";
       image.alt = "Snapshot of this post";
-      image.src = `/api/feed/${row.id}/snapshot.png?v=${encodeURIComponent(row.copiedAt || "")}`;
+      image.src = `${apiRoot}/${row.id}/snapshot.png?v=${encodeURIComponent(row.copiedAt || "")}`;
       shotCell.append(image);
     } else {
       shotCell.textContent = "No snapshot";
@@ -256,6 +259,7 @@ function askBridge(message) {
       type: message.type,
       token: message.token || token,
       baseUrl: message.baseUrl || location.origin,
+      page: capturePage,
       first: message.first === true
     }, location.origin);
   });
@@ -271,38 +275,38 @@ function openTabHere() {
 
 function openInClient() {
   if (state.attached) {
-    askExtension({ type: "open-foryou" }).then((response) => {
+    askExtension({ type: capturePage === "saved" ? "open-saved" : "open-foryou", page: capturePage }).then((response) => {
       if (!response || response.ok !== true) {
         state.attached = false;
         state.attachDetail = attachHelp();
         applyTarget();
         const opened = openTabHere();
         banner(opened
-          ? "The extension did not answer. For you opened in a new tab in this browser."
+          ? "The extension did not answer. " + placeName + " opened in a new tab in this browser."
           : "This browser blocked the new tab. Allow popups for LinkedinFeedpost, or reload after the extension is attached.",
           opened ? "info" : "error");
         return;
       }
-      banner("Opened For you in a new tab. The extension is attached to this Chrome.", "info");
+      banner("Opened " + placeName + " in a new tab. The extension is attached to this Chrome.", "info");
     });
     return;
   }
   const opened = openTabHere();
   banner(opened
-    ? "For you opened in a new tab in this browser. Load the extension in this Chrome so it stays attached."
+    ? placeName + " opened in a new tab in this browser. Load the extension in this Chrome so it stays attached."
     : "This browser blocked the new tab. Allow popups for LinkedinFeedpost, or load the extension in this Chrome.",
     opened ? "info" : "error");
 }
 
 async function refresh() {
-  const [rows, status] = await Promise.all([api("/api/feed"), api("/api/feed/status")]);
+  const [rows, status] = await Promise.all([api(apiRoot), api(apiRoot + "/status")]);
   render(rows);
   renderStatus(status);
 }
 
 async function note(message) {
   try {
-    await api("/api/feed/log", { method: "POST", json: { message } });
+    await api(apiRoot + "/log", { method: "POST", json: { message } });
   } catch {
     // The capture log still refreshes on the next poll when the desk can be reached.
   }
@@ -312,7 +316,7 @@ async function refreshLog() {
   const box = $("capture-log");
   if (!box) return;
   try {
-    const data = await api("/api/feed/log");
+    const data = await api(apiRoot + "/log");
     const lines = data.lines || [];
     box.textContent = lines.length ? lines.join("\n") : "No capture activity yet. Click Start capture.";
     box.scrollTop = box.scrollHeight;
@@ -324,7 +328,7 @@ async function refreshLog() {
 async function captureOnServer() {
   try {
     state.watching = true;
-    renderStatus(await api("/api/feed/collect", { method: "POST" }));
+    renderStatus(await api(apiRoot + "/collect", { method: "POST" }));
     showServerStatus();
   } catch (error) {
     state.watching = false;
@@ -343,7 +347,9 @@ async function captureInThisBrowser() {
   state.clientCapture = true;
   applyTarget();
   $("feed-status").textContent = "Capturing posts in this Chrome.";
-  banner("Capturing posts in this Chrome. A new For you tab opens, and the grid fills as each link is copied.", "info");
+  banner(capturePage === "saved"
+    ? "Capturing saved items in this Chrome. LinkedIn opens, Saved items is clicked, and each three-dot menu copies a link."
+    : "Capturing posts in this Chrome. A new For you tab opens, and the grid fills as each link is copied.", "info");
   let saved = 0;
   try {
     for (let step = 0; state.clientCapture; step++) {
@@ -351,6 +357,7 @@ async function captureInThisBrowser() {
         type: "capture-step",
         token,
         baseUrl: location.origin,
+        page: capturePage,
         first: step === 0
       });
       if (!response || response.ok !== true) {
@@ -400,8 +407,8 @@ async function startCapture() {
 
 async function openOnServer() {
   try {
-    renderStatus(await api("/api/feed/open", { method: "POST" }));
-    banner("Opening For you. If Chrome is already open, it uses a new tab.", "info");
+    renderStatus(await api(apiRoot + "/open", { method: "POST" }));
+    banner("Opening " + placeName + ". If Chrome is already open, it uses a new tab.", "info");
   } catch (error) {
     banner(error.message, "error");
   }
@@ -411,11 +418,13 @@ async function addManual(event) {
   if (event) event.preventDefault();
   const url = pastedPostLink($("paste-url").value);
   if (!url) {
-    banner("Paste a copied LinkedIn post link into the field. A row is added only from that paste.", "error");
+    banner(capturePage === "saved"
+      ? "Paste a copied https link into the field. A row is added only from that paste."
+      : "Paste a copied LinkedIn post link into the field. A row is added only from that paste.", "error");
     return;
   }
   try {
-    await api("/api/feed", { method: "POST", json: { postUrl: url } });
+    await api(apiRoot, { method: "POST", json: { postUrl: url } });
     $("paste-url").value = "";
     await refresh();
     banner("Pasted link added to the grid.", "info");
@@ -439,7 +448,7 @@ async function removeSelected() {
     return;
   }
   try {
-    await api("/api/feed/delete", { method: "POST", json: { ids } });
+    await api(apiRoot + "/delete", { method: "POST", json: { ids } });
     await refresh();
     banner("Checked rows deleted.", "info");
   } catch (error) {
@@ -455,7 +464,7 @@ async function excel() {
   }
   const query = ids.map((id) => `id=${encodeURIComponent(id)}`).join("&");
   try {
-    const csv = await api(`/api/feed/export.csv?${query}`);
+    const csv = await api(`${apiRoot}/export.csv?${query}`);
     try {
       await navigator.clipboard.writeText(csv.replace(/^\uFEFF/, ""));
     } catch {
@@ -465,7 +474,7 @@ async function excel() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "for-you.csv";
+    link.download = capturePage === "saved" ? "saved-posts.csv" : "for-you.csv";
     link.click();
     URL.revokeObjectURL(url);
     banner("Excel file downloaded. The URL and date copied are also on the clipboard when the browser allows it.", "info");
@@ -495,7 +504,7 @@ function bind() {
       state.clientCapture = false;
       return;
     }
-    api("/api/feed/stop", { method: "POST" }).then(renderStatus).catch((error) => banner(error.message, "error"));
+    api(apiRoot + "/stop", { method: "POST" }).then(renderStatus).catch((error) => banner(error.message, "error"));
   });
   $("paste-form").addEventListener("submit", addManual);
   $("paste-url").addEventListener("paste", onManualPaste);
