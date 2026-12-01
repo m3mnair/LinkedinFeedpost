@@ -344,10 +344,9 @@ async function captureInThisBrowser() {
   applyTarget();
   $("feed-status").textContent = "Capturing posts in this Chrome.";
   banner("Capturing posts in this Chrome. A new For you tab opens, and the grid fills as each link is copied.", "info");
-  let empty = 0;
   let saved = 0;
   try {
-    for (let step = 0; step < 80 && empty < 8 && state.clientCapture; step++) {
+    for (let step = 0; state.clientCapture; step++) {
       const response = await askExtension({
         type: "capture-step",
         token,
@@ -362,8 +361,6 @@ async function captureInThisBrowser() {
       banner(response.detail || `Saved ${saved}.`, response.done && !saved ? "error" : "info");
       await refresh().catch(() => {});
       if (response.done) break;
-      if (!response.added) empty += 1;
-      else empty = 0;
     }
   } finally {
     state.clientCapture = false;

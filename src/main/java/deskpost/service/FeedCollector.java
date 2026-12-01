@@ -170,9 +170,10 @@ public class FeedCollector {
       note("Waiting for For you to show posts. Cards on screen: 0.");
       page.waitForTimeout(1_500);
     }
-    Set<String> seen = new HashSet<>();
+    Set<String> copied = new HashSet<>();
+    Map<String, Integer> failed = new HashMap<>();
     int staleScrolls = 0;
-    while (staleScrolls < 4 && !stopRequested) {
+    while (staleScrolls < 8 && !stopRequested) {
       Locator posts = page.locator(CARDS);
       int count = posts.count();
       if (count == 0) {
@@ -184,13 +185,25 @@ public class FeedCollector {
       for (int index = 0; index < count && !stopRequested; index++) {
         Locator post = posts.nth(index);
         String marker = marker(post);
-        if (!seen.add(marker)) {
+        if ("missing-box".equals(marker)) {
+          marker = "index:" + index + ":" + count;
+        }
+        if (copied.contains(marker)) {
           continue;
         }
         if (copyOne(page, post)) {
+          copied.add(marker);
           saved = links.count();
           added = true;
           detail = "Copied " + saved + ".";
+        } else {
+          int fails = failed.merge(marker, 1, Integer::sum);
+          if (fails >= 4) {
+            copied.add(marker);
+            note("Could not copy a post that stayed on screen.");
+          } else {
+            added = true;
+          }
         }
       }
       if (!added) {
@@ -198,8 +211,18 @@ public class FeedCollector {
       } else {
         staleScrolls = 0;
       }
-      page.evaluate("window.scrollBy(0, Math.max(900, window.innerHeight))");
-      page.waitForTimeout(1200);
+      page.evaluate("""
+          (() => {
+            const distance = Math.max(700, window.innerHeight - 120);
+            const boxes = [document.scrollingElement, document.querySelector('main'), document.querySelector('.scaffold-finite-scroll')];
+            for (const box of boxes) {
+              if (!box) continue;
+              box.scrollTop = (box.scrollTop || 0) + distance;
+            }
+            window.scrollBy(0, distance);
+          })()
+          """);
+      page.waitForTimeout(2_000);
     }
     if (stopRequested) {
       phase = "idle";

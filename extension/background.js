@@ -7,6 +7,10 @@ let stepSeen = new Set();
 let stepSaved = 0;
 let stepNoted = "";
 let stepSnapTabId = null;
+let quietScrolls = 0;
+let lastFeedHeight = 0;
+let lastFeedCount = 0;
+const stepMisses = new Map();
 
 function fromThisDesk(url) {
   try {
@@ -216,14 +220,6 @@ function readVisiblePosts() {
   } catch (error) {
     stored = [];
   }
-  if (Array.isArray(stored) && stored.length) {
-    return {
-      needsLogin: false,
-      items: stored.filter((url) => typeof url === "string" && url.indexOf("linkedin.com/feed/update/") !== -1).map((url) => ({ url, token: "" })),
-      title,
-      url: location.href
-    };
-  }
   const selector = [
     "[data-view-name='feed-full-update']",
     "[componentkey*='FeedType_MAIN_FEED']",
@@ -249,21 +245,35 @@ function readVisiblePosts() {
   }
   const items = [];
   const seen = new Set();
+  if (Array.isArray(stored)) {
+    stored.forEach((url) => {
+      if (typeof url !== "string" || url.indexOf("linkedin.com/feed/update/") === -1 || seen.has(url)) return;
+      seen.add(url);
+      items.push({ url, token: "" });
+    });
+  }
   cards.forEach((card) => {
     const html = card.outerHTML || "";
-    const urn = html.match(/urn:li:(?:activity|share|ugcPost):\d{6,}/);
+    const urn = html.match(/urn:li:(?:activity|share|ugcPost):\d{6,}|urn:li:groupPost:\d+-\d{6,}/);
     const comment = html.match(/urn:li:comment:\((activity|share|ugcPost):(\d{6,})/);
-    const anchor = card.querySelector && card.querySelector("a[href*='/feed/update/'], a[href*='/posts/']");
+    const anchor = card.querySelector && card.querySelector("a[href*='/feed/update/'], a[href*='/posts/'], a[href*='/feed/update/urn']");
     let url = anchor && anchor.href ? anchor.href : "";
     if (!url && urn) url = "https://www.linkedin.com/feed/update/" + urn[0] + "/";
     if (!url && comment) url = "https://www.linkedin.com/feed/update/urn:li:" + comment[1] + ":" + comment[2] + "/";
     if (url && seen.has(url)) return;
     if (url) seen.add(url);
-    const token = "post-" + items.length;
+    const rawToken = card.getAttribute("componentkey") || card.getAttribute("data-urn") || "card";
+    const token = (String(rawToken).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) || "card") + "-" + items.length;
     if (card.setAttribute) card.setAttribute("data-deskpost-token", token);
     items.push({ url, token });
   });
-  return { needsLogin: false, items, title, url: location.href };
+  const pageText = document.body ? document.body.innerText : "";
+  const tail = pageText.slice(-1500);
+  const atEnd = /reached the end of your feed|you.?re all caught up/i.test(tail);
+  const height = (document.scrollingElement && document.scrollingElement.scrollHeight)
+    || document.documentElement.scrollHeight
+    || 0;
+  return { needsLogin: false, items, title, url: location.href, atEnd, height };
 }
 
 function copyLinkFromCard(token) {
@@ -451,6 +461,10 @@ async function captureStep(message) {
     stepSaved = 0;
     stepNoted = "";
     stepSnapTabId = null;
+    quietScrolls = 0;
+    lastFeedHeight = 0;
+    lastFeedCount = 0;
+    stepMisses.clear();
     stopCapture = false;
     await report(origin, token, "LinkedinFeedpost received Start capture in this Chrome.");
     const tab = await openFeedTab();
@@ -502,8 +516,8 @@ async function captureStep(message) {
     if (stopCapture || added >= 4) break;
     if (!item) continue;
     let postUrl = linkedInPostUrl(item.url);
-    if (!postUrl && item.token) {
-      if (copies >= 3) break;
+    if (!postUrl && item.token && !stepSeen.has("token:" + item.token)) {
+      if (copies >= 4) continue;
       copies += 1;
       await chrome.tabs.update(stepTabId, { active: true });
       const copied = await chrome.scripting.executeScript({
@@ -514,10 +528,17 @@ async function captureStep(message) {
       });
       postUrl = linkedInPostUrl(copied && copied[0] && copied[0].result);
       if (!postUrl) {
+        const key = "miss:" + item.token;
+        const count = (stepMisses.get(key) || 0) + 1;
+        stepMisses.set(key, count);
         await report(origin, token, "A post is on screen, and Copy link to post did not return a link.");
+        if (count >= 6) stepSeen.add("token:" + item.token);
       }
     }
-    if (!postUrl || stepSeen.has(postUrl)) continue;
+    if (!postUrl || stepSeen.has(postUrl)) {
+      if (postUrl && item.token) stepSeen.add("token:" + item.token);
+      continue;
+    }
     item.url = postUrl;
     let dataUrl = "";
     try {
@@ -527,7 +548,10 @@ async function captureStep(message) {
     }
     let outcome = await savePost(origin, token, item.url, dataUrl);
     if (outcome === "skip" && dataUrl) outcome = await savePost(origin, token, item.url, "");
-    if (outcome === "duplicate" || outcome === "saved" || outcome === "link") stepSeen.add(postUrl);
+    if (outcome === "duplicate" || outcome === "saved" || outcome === "link") {
+      stepSeen.add(postUrl);
+      if (item.token) stepSeen.add("token:" + item.token);
+    }
     if (outcome === "saved" || outcome === "link") {
       stepSaved += 1;
       added += 1;
@@ -537,8 +561,10 @@ async function captureStep(message) {
     }
   }
   const waiting = (page.items || []).some((item) => {
-    const url = linkedInPostUrl(item && item.url);
-    return url && !stepSeen.has(url);
+    if (!item) return false;
+    const url = linkedInPostUrl(item.url);
+    if (url) return !stepSeen.has(url);
+    return item.token && !stepSeen.has("token:" + item.token);
   });
   if (waiting) {
     return {
@@ -549,6 +575,16 @@ async function captureStep(message) {
       detail: `Saved ${stepSaved}. More links from this feed are still waiting.`
     };
   }
+  const height = page.height || 0;
+  if (page.atEnd || (quietScrolls >= 5 && height > 0 && height === lastFeedHeight && visible === lastFeedCount)) {
+    const detail = `Copied ${stepSaved} posts. No further posts loaded.`;
+    await report(origin, token, detail);
+    return { ok: true, done: true, saved: stepSaved, added, detail };
+  }
+  if (height === lastFeedHeight && visible === lastFeedCount) quietScrolls += 1;
+  else quietScrolls = 0;
+  lastFeedHeight = height;
+  lastFeedCount = visible;
   if (stepTabId) {
     try {
       await chrome.tabs.update(stepTabId, { active: true });
@@ -561,7 +597,8 @@ async function captureStep(message) {
     func: () => {
       const cards = document.querySelectorAll("[data-view-name='feed-full-update'], [componentkey*='FeedType_MAIN_FEED'], div.feed-shared-update-v2");
       const last = cards[cards.length - 1];
-      if (last && last.scrollIntoView) last.scrollIntoView({ block: "end" });
+      if (last && last.scrollIntoView) last.scrollIntoView({ block: "start" });
+      const distance = Math.max(700, (window.innerHeight || 800) - 120);
       const boxes = [
         document.scrollingElement,
         document.querySelector("main"),
@@ -570,10 +607,9 @@ async function captureStep(message) {
       ];
       for (const box of boxes) {
         if (!box) continue;
-        box.scrollTop = box.scrollHeight;
+        box.scrollTop = (box.scrollTop || 0) + distance;
       }
-      const height = document.documentElement.scrollHeight || document.body.scrollHeight || 0;
-      window.scrollTo(0, height);
+      window.scrollBy(0, distance);
     }
   });
   await delay(2000);
@@ -587,13 +623,10 @@ async function captureStep(message) {
 }
 
 async function runCapture(message) {
-  let empty = 0;
   let last = null;
-  for (let step = 0; step < 80 && empty < 8 && !stopCapture; step++) {
+  for (let step = 0; !stopCapture; step++) {
     last = await captureStep(Object.assign({}, message, { first: step === 0 }));
     if (!last || last.ok !== true || last.done) return last;
-    if (!last.added) empty += 1;
-    else empty = 0;
   }
   const saved = last && last.saved ? last.saved : 0;
   const detail = stopCapture
