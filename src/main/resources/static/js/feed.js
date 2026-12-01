@@ -347,7 +347,7 @@ async function captureInThisBrowser() {
   let empty = 0;
   let saved = 0;
   try {
-    for (let step = 0; step < 40 && empty < 6 && state.clientCapture; step++) {
+    for (let step = 0; step < 80 && empty < 8 && state.clientCapture; step++) {
       const response = await askExtension({
         type: "capture-step",
         token,

@@ -487,7 +487,7 @@ async function captureStep(message) {
   }
   const visible = (page.items && page.items.length) || 0;
   const where = (page.title || "LinkedIn") + " " + (page.url || "");
-  const noteLine = "LinkedinFeedpost sees " + visible + " posts on screen. Saved " + stepSaved + ". " + where;
+  const noteLine = "LinkedinFeedpost found " + visible + " links in the feed. Saved " + stepSaved + ". " + where;
   if (noteLine !== stepNoted) {
     stepNoted = noteLine;
     await report(origin, token, noteLine);
@@ -519,7 +519,6 @@ async function captureStep(message) {
       }
     }
     if (!postUrl || stepSeen.has(postUrl)) continue;
-    stepSeen.add(postUrl);
     item.url = postUrl;
     let dataUrl = "";
     try {
@@ -529,6 +528,7 @@ async function captureStep(message) {
     }
     let outcome = await savePost(origin, token, item.url, dataUrl);
     if (outcome === "skip" && dataUrl) outcome = await savePost(origin, token, item.url, "");
+    if (outcome === "duplicate" || outcome === "saved" || outcome === "link") stepSeen.add(postUrl);
     if (outcome === "full") {
       const detail = `Copied ${stepSaved} posts. The grid stops at 100.`;
       await report(origin, token, detail);
@@ -541,6 +541,19 @@ async function captureStep(message) {
         ? "Saved " + item.url
         : "Saved the link. No snapshot. " + item.url);
     }
+  }
+  const waiting = (page.items || []).some((item) => {
+    const url = linkedInPostUrl(item && item.url);
+    return url && !stepSeen.has(url);
+  });
+  if (waiting) {
+    return {
+      ok: true,
+      done: false,
+      saved: stepSaved,
+      added,
+      detail: `Saved ${stepSaved}. More links from this feed are still waiting.`
+    };
   }
   if (stepSaved >= 100) {
     const detail = `Copied ${stepSaved} posts. The grid stops at 100.`;
@@ -587,7 +600,7 @@ async function captureStep(message) {
 async function runCapture(message) {
   let empty = 0;
   let last = null;
-  for (let step = 0; step < 40 && empty < 6 && !stopCapture; step++) {
+  for (let step = 0; step < 80 && empty < 8 && !stopCapture; step++) {
     last = await captureStep(Object.assign({}, message, { first: step === 0 }));
     if (!last || last.ok !== true || last.done) return last;
     if (!last.added) empty += 1;

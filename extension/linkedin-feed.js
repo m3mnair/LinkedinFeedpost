@@ -16,16 +16,24 @@
   }
 
   function remember(text) {
-    if (!text || typeof text !== "string" || text.indexOf("urn:li:") === -1) return;
-    const matches = text.match(/urn:li:(?:activity|share|ugcPost):\d{6,}/g) || [];
+    if (!text || typeof text !== "string" || text.indexOf("urn") === -1) return;
+    let body = text;
+    if (body.indexOf("%3A") !== -1 || body.indexOf("%3a") !== -1) {
+      try {
+        body = decodeURIComponent(body);
+      } catch (error) {
+        body = text;
+      }
+    }
+    const matches = body.match(/urn:li:(?:activity|share|ugcPost):\d{6,}|urn:li:groupPost:\d+-\d{6,}/g) || [];
     let changed = false;
     for (const urn of matches) {
+      if (seen.length >= 400) break;
       const url = "https://www.linkedin.com/feed/update/" + urn + "/";
       if (known.has(url)) continue;
       known.add(url);
       seen.push(url);
       changed = true;
-      if (seen.length > 150) seen.shift();
     }
     if (changed) publish();
   }
