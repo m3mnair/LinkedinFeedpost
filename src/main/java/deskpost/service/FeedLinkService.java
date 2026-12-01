@@ -17,8 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class FeedLinkService {
 
-  public static final int LIMIT = 100;
-
   private final FeedLinkRepository links;
 
   public FeedLinkService(FeedLinkRepository links) {
@@ -49,9 +47,6 @@ public class FeedLinkService {
       }
       storeSnapshot(row, png);
       return toView(links.save(row));
-    }
-    if (links.count() >= LIMIT) {
-      throw new RequestProblem(400, "The grid already has 100 posts. Delete some before copying more.");
     }
     FeedLink row = new FeedLink();
     row.setPostUrl(url);

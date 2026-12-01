@@ -88,6 +88,5 @@ public final class Records {
 
   public record IdList(
       @NotEmpty(message = "Check one or more rows.")
-      @Size(max = 100, message = "Select at most 100 rows.")
       List<Long> ids) {}
 }

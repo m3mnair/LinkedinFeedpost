@@ -28,7 +28,6 @@
     const matches = body.match(/urn:li:(?:activity|share|ugcPost):\d{6,}|urn:li:groupPost:\d+-\d{6,}/g) || [];
     let changed = false;
     for (const urn of matches) {
-      if (seen.length >= 400) break;
       const url = "https://www.linkedin.com/feed/update/" + urn + "/";
       if (known.has(url)) continue;
       known.add(url);

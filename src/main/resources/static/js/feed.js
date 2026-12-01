@@ -185,13 +185,13 @@ function renderStatus(status) {
   state.saved = status.saved;
   state.limit = status.limit;
   if (state.clientCapture) {
-    $("feed-status").textContent = `Capturing in this Chrome. ${status.saved} saved, limit ${status.limit}.`;
+    $("feed-status").textContent = `Capturing in this Chrome. ${status.saved} saved.`;
     $("stop").hidden = false;
     $("continue").hidden = true;
     applyTarget();
     return;
   }
-  $("feed-status").textContent = `${status.detail} ${status.saved} saved, limit ${status.limit}.`;
+  $("feed-status").textContent = `${status.detail} ${status.saved} saved.`;
   const busy = status.phase === "starting" || status.phase === "collecting";
   $("stop").hidden = !busy;
   $("continue").hidden = status.phase !== "needs-login";
@@ -200,7 +200,7 @@ function renderStatus(status) {
 
 function showServerStatus() {
   const kind = state.phase === "failed" ? "error" : "info";
-  banner(`${state.detail} ${state.saved} saved, limit ${state.limit}.`, kind);
+  banner(`${state.detail} ${state.saved} saved.`, kind);
 }
 
 function pingExtension() {

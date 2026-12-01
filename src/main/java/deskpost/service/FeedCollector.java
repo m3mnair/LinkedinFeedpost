@@ -71,7 +71,7 @@ public class FeedCollector {
   }
 
   public FeedStatus status() {
-    return new FeedStatus(phase, detail, links.count(), FeedLinkService.LIMIT);
+    return new FeedStatus(phase, detail, links.count(), 0);
   }
 
   public FeedStatus collect() {
@@ -172,7 +172,7 @@ public class FeedCollector {
     }
     Set<String> seen = new HashSet<>();
     int staleScrolls = 0;
-    while (saved < FeedLinkService.LIMIT && staleScrolls < 4 && !stopRequested) {
+    while (staleScrolls < 4 && !stopRequested) {
       Locator posts = page.locator(CARDS);
       int count = posts.count();
       if (count == 0) {
@@ -181,7 +181,7 @@ public class FeedCollector {
       }
       note("Cards on screen: " + count + ". Saved so far: " + saved + ".");
       boolean added = false;
-      for (int index = 0; index < count && saved < FeedLinkService.LIMIT && !stopRequested; index++) {
+      for (int index = 0; index < count && !stopRequested; index++) {
         Locator post = posts.nth(index);
         String marker = marker(post);
         if (!seen.add(marker)) {
@@ -190,11 +190,8 @@ public class FeedCollector {
         if (copyOne(page, post)) {
           saved = links.count();
           added = true;
-          detail = "Copied " + saved + " of " + FeedLinkService.LIMIT + ".";
+          detail = "Copied " + saved + ".";
         }
-      }
-      if (saved >= FeedLinkService.LIMIT) {
-        break;
       }
       if (!added) {
         staleScrolls++;
@@ -212,7 +209,7 @@ public class FeedCollector {
     phase = "done";
     note(saved == 0
         ? "No post links were copied. Stay signed in on For you and try again."
-        : "Copied " + saved + " posts. The grid stops at 100.");
+        : "Copied " + saved + " posts.");
   }
 
   private boolean copyOne(Page page, Locator post) {

@@ -353,7 +353,6 @@ async function savePost(origin, token, postUrl, dataUrl) {
   if (response.status === 409) return "duplicate";
   if (response.status === 400) {
     const data = await response.json().catch(() => ({}));
-    if (String(data.error || "").includes("100")) return "full";
     return "skip";
   }
   if (!response.ok) {
@@ -500,7 +499,7 @@ async function captureStep(message) {
   let added = 0;
   let copies = 0;
   for (const item of page.items || []) {
-    if (stopCapture || stepSaved >= 100 || added >= 4) break;
+    if (stopCapture || added >= 4) break;
     if (!item) continue;
     let postUrl = linkedInPostUrl(item.url);
     if (!postUrl && item.token) {
@@ -529,11 +528,6 @@ async function captureStep(message) {
     let outcome = await savePost(origin, token, item.url, dataUrl);
     if (outcome === "skip" && dataUrl) outcome = await savePost(origin, token, item.url, "");
     if (outcome === "duplicate" || outcome === "saved" || outcome === "link") stepSeen.add(postUrl);
-    if (outcome === "full") {
-      const detail = `Copied ${stepSaved} posts. The grid stops at 100.`;
-      await report(origin, token, detail);
-      return { ok: true, done: true, saved: stepSaved, added, detail };
-    }
     if (outcome === "saved" || outcome === "link") {
       stepSaved += 1;
       added += 1;
@@ -554,11 +548,6 @@ async function captureStep(message) {
       added,
       detail: `Saved ${stepSaved}. More links from this feed are still waiting.`
     };
-  }
-  if (stepSaved >= 100) {
-    const detail = `Copied ${stepSaved} posts. The grid stops at 100.`;
-    await report(origin, token, detail);
-    return { ok: true, done: true, saved: stepSaved, added, detail };
   }
   if (stepTabId) {
     try {

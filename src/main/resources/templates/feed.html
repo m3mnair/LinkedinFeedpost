@@ -23,7 +23,7 @@
       <a class="header-download" th:href="@{/extension/LinkedinFeedpost-{version}.zip(version=${version})}" th:text="'Download LinkedinFeedpost ' + ${version}" th:download="'LinkedinFeedpost-' + ${version} + '.zip'">Download extension</a>
     </nav>
     <div class="status-cluster">
-      <span th:text="'Version ' + ${version}">Version 1.18.0</span>
+      <span th:text="'Version ' + ${version}">Version 1.19.0</span>
       <span>Port 8744</span>
     </div>
   </header>
@@ -45,7 +45,7 @@
           <button class="btn" id="stop" type="button" hidden>Stop</button>
         </div>
       </div>
-      <p class="hint feed-status" id="capture-help">Automatic. Start capture adds each post to the grid, up to 100. You do not paste those links. This browser needs the extension loaded in that Chrome. Server opens LinkedinFeedpost's own Chrome window.</p>
+      <p class="hint feed-status" id="capture-help">Automatic. Start capture adds each post to the grid. You do not paste those links. This browser needs the extension loaded in that Chrome. Server opens LinkedinFeedpost's own Chrome window.</p>
       <p class="hint feed-status" id="open-help">If Chrome is already open, Open adds a new tab. A window starts only when Chrome is not running.</p>
       <p class="connection" id="attach-status" data-connected="no">Checking whether the extension is connected.</p>
       <p class="hint feed-status" id="feed-status">Loading the grid.</p>
